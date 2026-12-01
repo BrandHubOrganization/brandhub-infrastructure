@@ -1,915 +1,2633 @@
-@startuml BrandHub ERD V2
-' STATUS: DESIGN — not yet applied to scripts/init-postgres.sql.
-' Source: brandhub-dbml.dbml, docs/ba/11-data-entities-glossary.md
+@startuml BrandHub_Complete_ERD
+' ============================================================================
+' BrandHub — Complete Synchronized ERD (PlantUML)
+' STATUS: ACTIVE / SYNCED (2026-12-01)
+' PostgreSQL 17: 101 tables | MongoDB 7.0: 59 collections | Total: 160 entities
+' ============================================================================
 skinparam shadowing false
 skinparam linetype ortho
-skinparam nodesep 60
-skinparam ranksep 80
+skinparam nodesep 45
+skinparam ranksep 65
+skinparam packageStyle rectangle
 
 skinparam entity {
-  BackgroundColor #FAFAFA
-  BorderColor #555555
-  FontSize 12
+  BackgroundColor<<PostgreSQL>> #F8FAFC
+  BorderColor<<PostgreSQL>> #1565C0
+  BackgroundColor<<MongoDB>> #F0FDF4
+  BorderColor<<MongoDB>> #2E7D32
+  FontSize 11
 }
 
-' ============================================================
-' POSTGRESQL — IDENTITY (4 tables, unchanged from V1)
-' ============================================================
-
-entity "users" as users <<PostgreSQL>> {
-  * id : uuid <<PK>>
-  --
-  * email : varchar(255) <<UQ>>
-  password_hash : varchar
-  * full_name : varchar(255)
-  avatar_url : varchar
-  * status : user_status
-  * is_active : boolean
-  * preferences : jsonb
-  last_login_at : timestamptz
-  last_password_change : timestamptz
-  otp_code : varchar(6)
-  otp_expiry : timestamptz
-  email_verified_at : timestamptz
-  * created_at : timestamptz
-  * updated_at : timestamptz
+package "PG 1 · Identity & Auth (5)" {
+  entity "users" as pg_users <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * email : varchar(255) <<UQ>>
+      phone : varchar(20) <<UQ>>
+      password_hash : varchar
+    * full_name : varchar(255)
+      avatar_url : varchar
+      professional_title : varchar(255)
+      bio : text
+    * portfolio_urls : jsonb
+      working_language : varchar(50)
+    * skills : jsonb
+      location : varchar(255)
+      years_of_experience : integer
+      linkedin_url : varchar
+      facebook_url : varchar
+      instagram_url : varchar
+      tiktok_url : varchar
+      website : varchar
+      banner_url : varchar
+    * status : user_status
+    * is_active : boolean
+      last_banned_at : timestamptz
+    * preferences : jsonb
+      last_login_at : timestamptz
+      last_password_change : timestamptz
+      otp_code : varchar(6)
+      otp_expiry : timestamptz
+      email_verified_at : timestamptz
+    * two_factor_enabled : boolean
+      totp_secret : varchar(64)
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      clean_period_ends_at : timestamptz
+      reactivate_at : timestamptz
+      tokens_revoked_before : timestamptz
+    * row_version : bigint
+    * session_version : bigint
+    * require_password_reset : boolean
+  }
+  entity "user_oauth_providers" as pg_user_oauth_providers <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * provider : oauth_provider
+    * provider_id : varchar(255)
+    * created_at : timestamptz
+  }
+  entity "user_refresh_tokens" as pg_user_refresh_tokens <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * token_hash : varchar(255) <<UQ>>
+    * jti : varchar(255) <<UQ>>
+    * expires_at : timestamptz
+      ip_address : varchar(45)
+      user_agent : varchar(255)
+    * device_info : jsonb
+    * created_at : timestamptz
+  }
+  entity "user_system_roles" as pg_user_system_roles <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK,UQ>>
+    * system_role : varchar(50)
+      granted_by : uuid <<FK>>
+    * granted_at : timestamptz
+  }
+  entity "account_activation_tokens" as pg_account_activation_tokens <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * token_hash : char(64) <<UQ>>
+    * expires_at : timestamptz
+      used_at : timestamptz
+      revoked_at : timestamptz
+      created_by : uuid <<FK>>
+    * created_at : timestamptz
+  }
 }
 
-entity "user_oauth_providers" as oauth <<PostgreSQL>> {
-  * id : uuid <<PK>>
-  --
-  * user_id : uuid <<FK>>
-  * provider : oauth_provider
-  * provider_id : varchar(255)
-  * created_at : timestamptz
-}
-note right of oauth
-  UNIQUE(provider, provider_id)
-end note
-
-entity "user_refresh_tokens" as refresh_tokens <<PostgreSQL>> {
-  * id : uuid <<PK>>
-  --
-  * user_id : uuid <<FK>>
-  * token_hash : varchar(255) <<UQ>>
-  * jti : varchar(255) <<UQ>>
-  * expires_at : timestamptz
-  * device_info : jsonb
-  * created_at : timestamptz
-}
-
-entity "user_system_roles" as system_roles <<PostgreSQL>> {
-  * id : uuid <<PK>>
-  --
-  * user_id : uuid <<FK, UQ>>
-  * system_role : varchar(50)
-  granted_by : uuid <<FK>>
-  * granted_at : timestamptz
-}
-note right of system_roles
-  CHECK system_role IN ('ADMIN','USER')
-end note
-
-' ============================================================
-' POSTGRESQL — ORGANIZATION: AGENCY & WORKSPACE (NEW group V2)
-' ============================================================
-
-entity "agencies" as agencies <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  * name : varchar(255)
-  * owner_id : uuid <<FK>>
-  logo_url : varchar
-  description : text
-  * status : entity_status
-  deleted_at : timestamptz
-  * created_at : timestamptz
-  * updated_at : timestamptz
-}
-note right of agencies
-  1 Agency = 1 Owner (fixed)
-  Soft delete, 30 days recovery
-end note
-
-entity "agency_members" as agency_members <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  * agency_id : uuid <<FK>>
-  * user_id : uuid <<FK>>
-  * joined_at : timestamptz
-}
-note right of agency_members
-  UNIQUE(agency_id, user_id)
-  NO role column
-end note
-
-entity "agency_invitations" as agency_invitations <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  * agency_id : uuid <<FK>>
-  * invited_email : varchar(255)
-  * invited_by : uuid <<FK>>
-  * token : varchar(255) <<UQ>>
-  * status : invitation_status
-  * expires_at : timestamptz
-  accepted_at : timestamptz
-  * created_at : timestamptz
-}
-note right of agency_invitations
-  Expires in 3 days
-end note
-
-entity "workspaces" as workspaces <<PostgreSQL, CHANGED V2>> {
-  * id : uuid <<PK>>
-  --
-  * agency_id : uuid <<FK>>
-  * name : varchar(255)
-  media_package_id : uuid <<FK>>
-  * timezone_config : varchar(100)
-  * settings : jsonb
-  * status : entity_status
-  deleted_at : timestamptz
-  * created_at : timestamptz
-  * updated_at : timestamptz
-}
-note right of workspaces
-  V2 CHANGE: agency_id FK instead of standalone
-  Owner suy ra qua agency.owner_id
-end note
-
-entity "workspace_members" as workspace_members <<PostgreSQL, CHANGED V2>> {
-  * id : uuid <<PK>>
-  --
-  * workspace_id : uuid <<FK>>
-  user_id : uuid <<FK>>
-  client_profile_id : uuid <<FK>>
-  * role : workspace_member_role
-  added_by : uuid <<FK>>
-  joined_at : timestamptz
-  * is_active : boolean
-  * created_at : timestamptz
-  * updated_at : timestamptz
-}
-note right of workspace_members
-  role: MANAGER | CREATOR | CLIENT (Owner is resolved via agencies.owner_id)
-  V2 CHANGE: CLIENT merged here instead of separate clients table
-  UNIQUE(workspace_id, user_id)
-  UNIQUE(workspace_id, client_profile_id)
-end note
-
-entity "workspace_invitations" as workspace_invitations <<PostgreSQL>> {
-  * id : uuid <<PK>>
-  --
-  * workspace_id : uuid <<FK>>
-  * invited_email : varchar(255)
-  * role : workspace_member_role
-  * invited_by : uuid <<FK>>
-  * token : varchar(255) <<UQ>>
-  * status : invitation_status
-  * expires_at : timestamptz
-  accepted_at : timestamptz
-  * created_at : timestamptz
-}
-
-entity "workspace_templates" as workspace_templates <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  * agency_id : uuid <<FK>>
-  * name : varchar(255)
-  source_workspace_id : uuid <<FK>>
-  * config_snapshot : jsonb
-  * created_by : uuid <<FK>>
-  * created_at : timestamptz
-}
-
-entity "client_profiles" as client_profiles <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  linked_user_id : uuid <<FK>>
-  * display_name : varchar(255)
-  * email : varchar(255)
-  company : varchar(255)
-  phone : varchar(50)
-  note : text
-  * created_at : timestamptz
-  * updated_at : timestamptz
-}
-note right of client_profiles
-  Separate table from users
-  Reused across multiple Agencies/Workspaces
-  email FIXED, immutable (FR 3.3.4)
-end note
-
-' ============================================================
-' POSTGRESQL — COMMERCE: MEDIA PACKAGE & CAMPAIGN (NEW V2)
-' ============================================================
-
-entity "media_packages" as media_packages <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  * name : varchar(255)
-  * is_template : boolean
-  * package_type : varchar(50)
-  duration_weeks : int
-  budget_amount : decimal(14,2)
-  scope_description : text
-  * created_by : uuid <<FK>>
-  * created_at : timestamptz
-  * updated_at : timestamptz
-}
-note right of media_packages
-  Merged Template+Custom into 1 table
-  is_template=true: Shared Admin template
-  is_template=false: Custom copy for 1 Workspace
-end note
-
-entity "workspace_media_packages" as ws_media_packages <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  * workspace_id : uuid <<FK, UQ>>
-  * package_id : uuid <<FK>>
-  * negotiation_status : package_negotiation_status
-  * final_terms : jsonb
-  approved_by_agency_at : timestamptz
-  approved_by_client_at : timestamptz
-  * created_at : timestamptz
-  * updated_at : timestamptz
-}
-note right of ws_media_packages
-  ACID 2-party-approve (Hard Rule 4)
-  1 party edits final_terms -> resets approval of other party
-end note
-
-entity "media_campaigns" as media_campaigns <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  * workspace_media_package_id : uuid <<FK>>
-  * name : varchar(255)
-  strategy_detail : text
-  brand_guideline : text
-  * timeline : jsonb
-  * status : campaign_status
-  approved_by_agency_at : timestamptz
-  approved_by_client_at : timestamptz
-  * created_at : timestamptz
-  * updated_at : timestamptz
-}
-note right of media_campaigns
-  Immutable sau approve
-  Auto-gen Task backlog khi approved
-end note
-
-' ============================================================
-' POSTGRESQL — THIRD-PARTY COLLABORATOR (NEW V2)
-' ============================================================
-
-entity "third_party_collaborators" as collaborators <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  * agency_id : uuid <<FK>>
-  * partner_name : varchar(255)
-  * partner_type : collaborator_type
-  * contact_info : jsonb
-  notes : text
-  * created_by : uuid <<FK>>
-  * created_at : timestamptz
-  * updated_at : timestamptz
-}
-note right of collaborators
-  Agency-level shared directory
-  NOT hard-bound to 1 Campaign
-end note
-
-entity "campaign_collaborators" as campaign_collaborators <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  * media_campaign_id : uuid <<FK>>
-  * collaborator_id : uuid <<FK>>
-  * cooperation_status : cooperation_status
-  updated_by : uuid <<FK>>
-  * updated_at : timestamptz
-}
-note right of campaign_collaborators
-  N-N: Collaboration status PER Campaign
-  UNIQUE(media_campaign_id, collaborator_id)
-end note
-
-' ============================================================
-' POSTGRESQL — BILLING (Plan bound to User instead of Workspace)
-' ============================================================
-
-entity "subscription_plans" as subscription_plans <<PostgreSQL>> {
-  * id : uuid <<PK>>
-  --
-  * name : subscription_plan_name <<UQ>>
-  * display_name : varchar(100)
-  * price_monthly : decimal(12,2)
-  * max_workspaces : int
-  * ai_credits_month : int
-  * features : jsonb
-  * is_active : boolean
-  * created_at : timestamptz
+package "PG 2 · Organization: Agency, Studio, Workspace & Client (8)" {
+  entity "agencies" as pg_agencies <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * name : varchar(255)
+    * owner_id : uuid <<FK>>
+      logo_url : varchar
+      banner_url : varchar
+      description : text
+      category : agency_category
+      company_size : company_size
+      website : varchar(255)
+      phone : varchar(30)
+      location : varchar(255)
+      brand_color : varchar(9)
+      logo_icon : varchar(50)
+    * company_type : varchar(20)
+      tagline : varchar(140)
+      founded_year : integer
+      facebook_url : varchar(255)
+      linkedin_url : varchar(255)
+      instagram_url : varchar(255)
+    * status : entity_status
+      deleted_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "agency_members" as pg_agency_members <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * user_id : uuid <<FK>>
+    * role : agency_member_role
+    * joined_at : timestamptz
+  }
+  entity "agency_invitations" as pg_agency_invitations <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * invited_email : varchar(255)
+    * invited_by : uuid <<FK>>
+    * token : varchar(255) <<UQ>>
+      note : varchar(500)
+      workspace_id : uuid <<FK>>
+      role : workspace_member_role
+    * status : invitation_status
+    * expires_at : timestamptz
+      accepted_at : timestamptz
+    * created_at : timestamptz
+  }
+  entity "client_profiles" as pg_client_profiles <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+      user_id : uuid <<FK>>
+    * display_name : varchar(255)
+      company : varchar(255)
+      industry : varchar(100)
+      logo_url : varchar(500)
+      banner_url : varchar(500)
+      phone : varchar(50)
+      website : varchar(255)
+      location : varchar(255)
+      description : text
+      social_links : jsonb
+      note : text
+      contact_name : varchar(255)
+      contact_email : varchar(255)
+      company_size : varchar(50)
+      instagram_url : varchar(500)
+      tax_code : varchar(50)
+      address : varchar(500)
+      tagline : varchar(255)
+      founded_year : integer
+      budget_range : varchar(50)
+    * brand_dna : jsonb
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "workspaces" as pg_workspaces <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * name : varchar(255)
+    * created_by : uuid <<FK>>
+      workspace_media_package_id : uuid <<FK>>
+      source_workspace_id : uuid
+      duplication_request_id : uuid
+      duplication_fingerprint : uuid
+    * timezone_config : varchar(100)
+    * settings : jsonb
+      industry : workspace_industry
+      company_size : company_size
+      website : varchar(255)
+      phone : varchar(30)
+      location : varchar(255)
+      description : varchar(4000)
+      brand_color : varchar(9)
+      logo_icon : varchar(50)
+      logo_url : varchar(512)
+      banner_url : varchar
+      tagline : varchar(140)
+      founded_year : integer
+      facebook_url : varchar(255)
+      linkedin_url : varchar(255)
+      instagram_url : varchar(255)
+      tiktok_url : varchar(255)
+      threads_url : varchar(255)
+    * status : entity_status
+      deleted_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "workspace_members" as pg_workspace_members <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * workspace_id : uuid <<FK>>
+      user_id : uuid <<FK>>
+      client_profile_id : uuid <<FK>>
+    * role : workspace_member_role
+      added_by : uuid <<FK>>
+      joined_at : timestamptz
+    * is_active : boolean
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "workspace_invitations" as pg_workspace_invitations <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * workspace_id : uuid <<FK>>
+    * invited_email : varchar(255)
+    * invited_by : uuid <<FK>>
+    * token : varchar(255) <<UQ>>
+      role : workspace_member_role
+    * status : invitation_status
+    * expires_at : timestamptz
+      accepted_at : timestamptz
+    * created_at : timestamptz
+  }
+  entity "workspace_templates" as pg_workspace_templates <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+      agency_id : uuid <<FK>>
+    * name : varchar(255)
+      source_workspace_id : uuid <<FK>>
+    * config_snapshot : jsonb
+    * created_by : uuid <<FK>>
+    * created_at : timestamptz
+  }
 }
 
-entity "user_subscriptions" as user_subscriptions <<PostgreSQL, RENAMED V2>> {
-  * id : uuid <<PK>>
-  --
-  * user_id : uuid <<FK, UQ>>
-  * plan_id : uuid <<FK>>
-  * status : subscription_status
-  * current_period_start : timestamptz
-  * current_period_end : timestamptz
-  cancelled_at : timestamptz
-  * created_at : timestamptz
-  * updated_at : timestamptz
-}
-note right of user_subscriptions
-  V2 RENAMED from workspace_subscriptions
-  Plan bound to User/Owner, applies to whole Agency
-end note
-
-entity "transactions" as transactions <<PostgreSQL, RENAMED V2>> {
-  * id : uuid <<PK>>
-  --
-  * user_id : uuid <<FK>>
-  * type : transaction_type
-  * amount : decimal(12,2)
-  * currency : varchar(3)
-  * status : transaction_status
-  ref_id : varchar(255)
-  provider_tx_id : varchar(255) <<UQ>>
-  paid_at : timestamptz
-  failed_reason : varchar
-  * created_at : timestamptz
-  * updated_at : timestamptz
-}
-note right of transactions
-  SePay (VietQR), ACID full process
-end note
-
-entity "agency_credit_wallets" as agency_credit_wallets <<PostgreSQL, Billing V3>> {
-  * agency_id : uuid <<PK, FK>>
-  --
-  * available_credits : bigint
-  * reserved_credits : bigint
-  * updated_at : timestamptz
-}
-note right of agency_credit_wallets
-  Agency-level AI credit wallet
-  Backed by credit_grants & ai_credit_reservations
-end note
-
-entity "workspace_credit_limits" as workspace_credit_limits <<PostgreSQL, Billing V3>> {
-  * id : uuid <<PK>>
-  --
-  * agency_id : uuid <<FK>>
-  * workspace_id : uuid <<FK>>
-  * monthly_limit : bigint
-  * set_by : uuid <<FK>>
-  * created_at : timestamptz
-  * updated_at : timestamptz
-}
-note right of workspace_credit_limits
-  Monthly AI credit cap per Workspace (FR 3.9.6)
-  UNIQUE(agency_id, workspace_id)
-end note
-
-entity "audit_logs" as audit_logs <<PostgreSQL>> {
-  * id : bigserial <<PK>>
-  --
-  agency_id : uuid
-  * user_id : uuid
-  * action : audit_action
-  * resource_type : varchar(50)
-  resource_id : varchar(255)
-  old_value : jsonb
-  new_value : jsonb
-  * created_at : timestamptz
-}
-note right of audit_logs
-  Append-only, no UPDATE/DELETE
-end note
-
-' ============================================================
-' MONGODB — 16 COLLECTIONS (business-service, soft ref, không có FK thật)
-' ============================================================
-
-entity "tasks" as tasks <<MongoDB, NEW V2>> {
-  * _id : ObjectId <<PK>>
-  --
-  * workspaceId : string
-  campaignId : string <<nullable for Content Request Task>>
-  campaignWorkItemId : string <<unique with campaignId when present>>
-  * type : task_type
-  * name : string
-  description : string
-  assigneeId : string
-  qcAssigneeId : string
-  * requiresClientApproval : boolean
-  * status : task_status
-  * approvalRound : int <<initial 1; tăng mỗi lần resubmit>>
-  typeMetadata : object
-  sourceType : string
-  sourceRefId : string
-  createdBy : string
-  dueDate : date
-  * createdAt : date
-  * updatedAt : date
-}
-note right of tasks
-  THAY posts V1 — generic Task types: POST/SURVEY/SHORT_VIDEO/
-  EVENT_PLAN/PRESS_RECOMMENDATION
-  campaignId NULL khi Task sinh từ Content Request
-end note
-
-entity "event_plans" as event_plans <<MongoDB, NEW V2>> {
-  * taskId : string <<unique>>
-  * contentVersion : int
-  planContent : string
-  referenceLinks : array
-  * createdAt : date
-  * updatedAt : date
-}
-
-entity "press_recommendations" as press_recommendations <<MongoDB, NEW V2>> {
-  * taskId : string <<unique>>
-  * contentVersion : int
-  recommendations : array
-  * createdAt : date
-  * updatedAt : date
-}
-
-entity "task_approvals" as task_approvals <<MongoDB, NEW V2>> {
-  * _id : ObjectId <<PK>>
-  --
-  * taskId : string
-  * approvalRound : int
-  * step : task_approval_step
-  * action : task_approval_action
-  * actorId : string
-  comment : string
-  * createdAt : date
-}
-note right of task_approvals
-  Append-only — retains old approval when next step rejects
-  Query current approval round via tasks.approvalRound
-end note
-
-entity "posts" as posts <<MongoDB, CHANGED MEANING V2>> {
-  * _id : ObjectId <<PK>>
-  --
-  * workspaceId : string
-  * taskId : string
-  * platform : social_platform
-  socialAccountId : string
-  * contentText : string
-  mediaUrls : string[]
-  * status : post_publish_status
-  scheduledAt : date
-  publishedAt : date
-  externalPostId : string
-  reactionCount : int
-  commentCount : int
-  shareCount : int
-  * createdAt : date
-  * updatedAt : date
-}
-note right of posts
-  V2 MEANING — only posts successfully PUBLISHED
-end note
-
-entity "content_requests" as content_requests <<MongoDB, CHANGED FSM V2>> {
-  * _id : ObjectId <<PK>>
-  --
-  * workspaceId : string
-  * createdByClientProfileId : string
-  * title : string
-  description : string
-  * status : content_request_status
-  generatedTaskId : string
-  * createdAt : date
-  * updatedAt : date
-}
-note right of content_requests
-  status: pending → in_progress → accepted/denied
-  denied = TERMINAL (differs from V1)
-end note
-
-entity "material_repository" as material_repository <<MongoDB, NEW V2>> {
-  * _id : ObjectId <<PK>>
-  --
-  * workspaceId : string
-  taskId : string
-  * fileUrl : string
-  fileType : string
-  * isRetouched : boolean
-  * uploadedBy : string
-  * createdAt : date
+package "PG 3 · Commerce: Media Package & Campaign (8)" {
+  entity "media_packages" as pg_media_packages <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+      share_token : varchar(64)
+    * share_enabled : boolean
+    * name : varchar(255)
+    * is_template : boolean
+      agency_id : uuid <<FK>>
+      custom_workspace_id : uuid <<FK>>
+      source_template_id : uuid <<FK>>
+    * is_available_to_workspaces : boolean
+      duration_weeks : int
+      budget_amount : decimal(14,2)
+      scope_description : text
+      offering_details : jsonb
+    * created_by : uuid <<FK>>
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "workspace_media_packages" as pg_workspace_media_packages <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+      share_token : varchar(64)
+    * share_enabled : boolean
+    * manager_led : boolean
+    * preparation_status : varchar(16)
+      preparation_actor_id : uuid
+      preparation_lease : uuid
+      preparation_lease_until : timestamptz
+      preparation_error : varchar(64)
+      last_request_id : uuid
+      last_request_hash : varchar(64)
+    * workspace_id : uuid <<FK,UQ>>
+    * package_id : uuid <<FK>>
+    * negotiation_status : package_negotiation_status
+    * final_terms : jsonb
+      previous_terms : jsonb
+    * terms_version : int
+    * client_proposal_count : int
+      approved_by_agency_at : timestamptz
+      approved_by_client_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "package_negotiation_events" as pg_package_negotiation_events <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * workspace_media_package_id : uuid <<FK>>
+    * terms_version : integer
+    * action : varchar(30)
+      actor_id : uuid
+      actor_role : varchar(20)
+      note : varchar(2000)
+    * terms_snapshot : jsonb
+    * created_at : timestamptz
+  }
+  entity "media_campaigns" as pg_media_campaigns <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * workspace_media_package_id : uuid <<FK>>
+    * name : varchar(255)
+      strategy_detail : text
+      package_terms_snapshot : jsonb
+      package_terms_version : int
+      allocation_period : varchar(7)
+    * allocations : jsonb
+    * deliverable_plan : jsonb
+    * work_items : jsonb
+    * content_version : int
+    * row_version : bigint
+      brand_guideline : text
+    * timeline : jsonb
+    * status : campaign_status
+      approved_by_agency_at : timestamptz
+      approved_by_agency_id : uuid
+      approved_by_agency_version : int
+      approved_by_client_at : timestamptz
+      approved_by_client_id : uuid
+      approved_by_client_version : int
+      completed_at : timestamptz
+      completed_by : uuid
+      completion_reason : varchar(2000)
+      completion_task_summary : jsonb
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "campaign_versions" as pg_campaign_versions <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * campaign_id : uuid <<FK>>
+    * content_version : int
+    * snapshot : jsonb
+    * created_by : uuid <<FK>>
+    * created_at : timestamptz
+  }
+  entity "campaign_review_events" as pg_campaign_review_events <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * campaign_id : uuid <<FK>>
+    * content_version : int
+    * actor_id : uuid <<FK>>
+    * actor_side : varchar(16)
+    * event_type : varchar(16)
+      comment : text
+    * created_at : timestamptz
+  }
+  entity "campaign_deployments" as pg_campaign_deployments <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * campaign_id : uuid <<FK,UQ>>
+    * content_version : int
+    * requested_by : uuid <<FK>>
+    * status : varchar(16)
+    * attempt_count : int
+      last_error_code : varchar(64)
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      completed_at : timestamptz
+  }
+  entity "content_request_completion_jobs" as pg_content_request_completion_jobs <<PostgreSQL>> {
+    * campaign_id : uuid <<PK,FK>>
+    --
+    * workspace_id : uuid <<FK>>
+    * actor_id : uuid
+    * created_at : timestamptz
+  }
 }
 
-entity "brand_collections" as brand_collections <<MongoDB, NEW V2>> {
-  * _id : ObjectId <<PK>>
-  --
-  * workspaceId : string
-  * title : string
-  fileUrl : string
-  description : string
-  uploadedBy : string
-  * createdAt : date
+package "PG 4 · Collaborators, Hashtags & Post Templates (4)" {
+  entity "third_party_collaborators" as pg_third_party_collaborators <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * partner_name : varchar(255)
+    * partner_type : collaborator_type
+    * contact_info : jsonb
+      notes : text
+    * is_active : boolean
+      first_used_at : timestamptz
+    * usage_history_verified : boolean
+    * version : bigint
+    * created_by : uuid <<FK>>
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "campaign_collaborators" as pg_campaign_collaborators <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * media_campaign_id : uuid <<FK>>
+    * collaborator_id : uuid <<FK>>
+    * cooperation_status : cooperation_status
+      updated_by : uuid <<FK>>
+    * updated_at : timestamptz
+  }
+  entity "workspace_hashtags" as pg_workspace_hashtags <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * workspace_id : uuid <<FK>>
+    * tag : varchar(100)
+    * normalized_tag : varchar(100)
+    * purpose : varchar(30)
+    * added_by : uuid <<FK>>
+    * added_by_name : varchar(255)
+    * is_required : boolean
+      campaign_id : uuid <<FK>>
+      deleted_at : timestamptz
+      deleted_by : uuid <<FK>>
+    * created_at : timestamptz
+    * updated_at : timestamptz
+    * version : bigint
+  }
+  entity "workspace_post_templates" as pg_workspace_post_templates <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * workspace_id : uuid <<FK>>
+    * title : varchar(200)
+    * caption : text
+      category : varchar(60)
+    * platforms : jsonb
+    * hashtags : jsonb
+    * created_by : uuid <<FK>>
+      deleted_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
 }
 
-entity "hashtag_collections" as hashtag_collections <<MongoDB, NEW V2>> {
-  * _id : ObjectId <<PK>>
-  --
-  * workspaceId : string
-  * name : string
-  * hashtags : string[]
-  createdBy : string
-  * createdAt : date
-  * updatedAt : date
+package "PG 5 · Task Content Sync / CRDT (3)" {
+  entity "tasks" as pg_tasks <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * workspace_id : uuid <<FK>>
+    * type : task_type
+    * title : varchar(255)
+    * created_by : uuid <<FK>>
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "task_content_operations" as pg_task_content_operations <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * task_id : uuid <<FK>>
+    * sequence_number : bigint
+    * yjs_update : text
+    * edited_by : uuid <<FK>>
+    * created_at : timestamptz
+  }
+  entity "task_content_snapshots" as pg_task_content_snapshots <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * task_id : uuid <<FK>>
+    * sequence_number : bigint
+    * yjs_state : text
+    * created_at : timestamptz
+  }
 }
 
-entity "content_versions" as content_versions <<MongoDB, NEW V2>> {
-  * _id : ObjectId <<PK>>
-  --
-  * taskId : string
-  * versionNumber : int
-  * contentSnapshot : object
-  * createdBy : string
-  * createdAt : date
+package "PG 6 · Billing, Subscription & AI Credit Ledger (29)" {
+  entity "subscription_plans" as pg_subscription_plans <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * name : subscription_plan_name <<UQ>>
+    * display_name : varchar(100)
+    * price_monthly : decimal(12,2)
+    * max_workspaces : int
+    * ai_credits_month : int
+    * features : jsonb
+    * is_active : boolean
+    * created_at : timestamptz
+  }
+  entity "user_subscriptions" as pg_user_subscriptions <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK,UQ>>
+    * plan_id : uuid <<FK>>
+    * status : subscription_status
+    * current_period_start : timestamptz
+    * current_period_end : timestamptz
+      cancelled_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "subscription_plan_changes" as pg_subscription_plan_changes <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * plan_id : uuid <<FK>>
+    * status : varchar(10)
+      effective_at : timestamptz
+    * payment_required : boolean
+    * requested_by : uuid <<FK>>
+    * reason : varchar(2000)
+    * created_at : timestamptz
+  }
+  entity "transactions" as pg_transactions <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * type : transaction_type
+    * amount : decimal(12,2)
+    * currency : varchar(3)
+    * status : transaction_status
+      ref_id : varchar(255)
+      payos_tx_id : varchar(255) <<UQ>>
+      paid_at : timestamptz
+      failed_reason : varchar
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "billing_plan_versions" as pg_billing_plan_versions <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * code : text
+    * version : integer
+    * display_name : text
+      price_monthly : numeric(18,0)
+    * currency : char(3)
+    * max_active_workspaces : integer
+    * max_internal_members : integer
+    * max_clients : integer
+    * storage_limit_bytes : bigint
+    * monthly_ai_credits : bigint
+    * max_concurrent_ai_jobs : integer
+    * version_retention_days : integer
+    * trash_retention_days : integer
+    * activity_retention_days : integer
+    * features : jsonb
+    * is_sellable : boolean
+    * created_at : timestamptz
+      billing_scope : text
+  }
+  entity "billing_plan_cycle_prices" as pg_billing_plan_cycle_prices <<PostgreSQL>> {
+    * plan_version_id : uuid <<PK,FK>>
+    * period_months : integer <<PK>>
+    --
+    * price : numeric(18,0)
+    * created_at : timestamptz
+  }
+  entity "billing_plan_change_log" as pg_billing_plan_change_log <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * plan_code : text
+    * plan_version_id : uuid <<FK>>
+    * action : text
+    * actor_user_id : uuid <<FK>>
+    * reason : text
+    * created_at : timestamptz
+  }
+  entity "agency_subscriptions" as pg_agency_subscriptions <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK,UQ>>
+    * plan_version_id : uuid <<FK>>
+    * status : text
+    * current_period_start : timestamptz
+      current_period_end : timestamptz
+    * migration_state : text
+    * version : bigint
+    * created_at : timestamptz
+    * updated_at : timestamptz
+    * plan_billing_scope : text
+  }
+  entity "agency_subscription_periods" as pg_agency_subscription_periods <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * subscription_id : uuid <<FK>>
+    * plan_version_id : uuid <<FK>>
+    * order_id : uuid <<FK>>
+    * starts_at : timestamptz
+    * ends_at : timestamptz
+    * status : text
+    * created_at : timestamptz
+    * plan_billing_scope : text
+  }
+  entity "billing_orders" as pg_billing_orders <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * payer_user_id : uuid <<FK>>
+    * kind : text
+    * status : text
+    * idempotency_key : text
+    * payload_hash : text
+    * amount : numeric(18,0)
+    * currency : char(3)
+    * product_snapshot : jsonb
+      plan_version_id : uuid <<FK>>
+      period_start : timestamptz
+      period_end : timestamptz
+    * expires_at : timestamptz
+      paid_at : timestamptz
+      fulfilled_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+    * plan_billing_scope : text
+    * payer_scope : text
+  }
+  entity "billing_payment_attempts" as pg_billing_payment_attempts <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * order_id : uuid <<FK>>
+    * provider : text
+    * merchant_account : text
+    * provider_order_code : text
+      payment_link_id : text
+    * status : text
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "billing_payments" as pg_billing_payments <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * attempt_id : uuid <<FK>>
+    * provider : text
+    * merchant_account : text
+    * provider_reference : text
+    * amount : numeric(18,0)
+    * currency : char(3)
+    * paid_at : timestamptz
+    * verification_state : text
+    * created_at : timestamptz
+  }
+  entity "billing_payment_events" as pg_billing_payment_events <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * provider : text
+    * merchant_account : text
+    * event_key : text
+    * payload_hash : text
+      order_id : uuid <<FK>>
+    * status : text
+    * received_at : timestamptz
+      processed_at : timestamptz
+      last_error : text
+  }
+  entity "billing_order_fulfillments" as pg_billing_order_fulfillments <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * order_id : uuid <<FK>>
+    * benefit_type : text
+    * created_at : timestamptz
+  }
+  entity "agency_credit_wallets" as pg_agency_credit_wallets <<PostgreSQL>> {
+    * agency_id : uuid <<PK,FK>>
+    --
+    * available_credits : bigint
+    * reserved_credits : bigint
+    * opening_balance_state : text
+    * version : bigint
+    * updated_at : timestamptz
+  }
+  entity "credit_grants" as pg_credit_grants <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * source_type : text
+    * source_key : text
+      order_id : uuid <<FK>>
+      period_id : uuid <<FK>>
+      trial_owner_id : uuid <<FK>>
+    * amount : bigint
+    * available : bigint
+    * reserved : bigint
+    * consumed : bigint
+    * expired : bigint
+    * revoked : bigint
+    * valid_from : timestamptz
+    * expires_at : timestamptz
+    * created_at : timestamptz
+  }
+  entity "workspace_credit_limits" as pg_workspace_credit_limits <<PostgreSQL>> {
+    * agency_id : uuid <<PK,FK>>
+    * workspace_id : uuid <<PK,FK>>
+    --
+      cap : bigint
+    * version : bigint
+    * updated_by : uuid <<FK>>
+    * updated_at : timestamptz
+  }
+  entity "credit_usage_periods" as pg_credit_usage_periods <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * starts_at : timestamptz
+    * ends_at : timestamptz
+    * kind : text
+      subscription_period_id : uuid <<FK>>
+  }
+  entity "workspace_credit_usage" as pg_workspace_credit_usage <<PostgreSQL>> {
+    * agency_id : uuid <<PK,FK>>
+    * workspace_id : uuid <<PK,FK>>
+    * period_id : uuid <<PK,FK>>
+    --
+    * used : bigint
+    * reserved : bigint
+  }
+  entity "ai_credit_operation_prices" as pg_ai_credit_operation_prices <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * operation : varchar(40)
+    * revision : bigint
+    * unit_credits : bigint
+    * enabled : boolean
+    * created_by : uuid <<FK>>
+    * created_at : timestamptz
+  }
+  entity "ai_credit_reservations" as pg_ai_credit_reservations <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * job_id : uuid <<UQ>>
+    * agency_id : uuid <<FK>>
+    * workspace_id : uuid <<FK>>
+    * actor_id : uuid <<FK>>
+    * period_id : uuid <<FK>>
+    * action : text
+    * model : text
+    * rate_version : text
+    * status : text
+    * reserved_amount : bigint
+    * charged_amount : bigint
+      provider_job_id : text
+    * deadline : timestamptz
+    * created_at : timestamptz
+      settled_at : timestamptz
+    * request_key : varchar(128) <<FK>>
+    * payload_hash : varchar(64) <<FK>>
+    * price_id : uuid <<FK>>
+    * unit_credits : bigint
+    * units : integer
+    * successful_units : integer
+    * execution_state : varchar(16)
+    * execution_response : jsonb
+    * execution_updated_at : timestamptz
+  }
+  entity "credit_reservation_allocations" as pg_credit_reservation_allocations <<PostgreSQL>> {
+    * reservation_id : uuid <<PK,FK>>
+    * grant_id : uuid <<PK,FK>>
+    --
+    * agency_id : uuid <<FK>>
+    * amount : bigint
+    * charged : bigint
+    * released : bigint
+    * ordinal : integer
+  }
+  entity "credit_operations" as pg_credit_operations <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * operation_key : text
+    * kind : text
+      actor_id : uuid <<FK>>
+      reservation_id : uuid <<FK>>
+      reversal_of : uuid <<FK>>
+    * created_at : timestamptz
+  }
+  entity "credit_entries" as pg_credit_entries <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * operation_id : uuid <<FK>>
+    * grant_id : uuid <<FK>>
+    * available_delta : bigint
+    * reserved_delta : bigint
+    * consumed_delta : bigint
+    * expired_delta : bigint
+    * revoked_delta : bigint
+    * created_at : timestamptz
+  }
+  entity "billing_outbox_events" as pg_billing_outbox_events <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * event_key : text <<UQ>>
+    * event_type : text
+    * payload : jsonb
+    * attempts : integer
+    * available_at : timestamptz
+      published_at : timestamptz
+      last_error : text
+    * created_at : timestamptz
+  }
+  entity "billing_audit_events" as pg_billing_audit_events <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+      actor_id : uuid <<FK>>
+    * action : text
+      resource_id : uuid
+      before_value : jsonb
+      after_value : jsonb
+    * created_at : timestamptz
+  }
+  entity "subscription_operational_issues" as pg_subscription_operational_issues <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * fingerprint : varchar(200) <<UQ>>
+    * detector : varchar(40)
+    * subject_key : varchar(100)
+    * rule : varchar(80)
+    * category : varchar(20)
+    * severity : varchar(10)
+    * status : varchar(10)
+      agency_id : uuid <<FK>>
+      order_id : uuid <<FK>>
+    * details : jsonb
+    * request_id : varchar(64)
+    * occurrences : bigint
+    * first_seen : timestamptz
+    * last_seen : timestamptz
+      resolved_at : timestamptz
+  }
+  entity "subscription_observation_jobs" as pg_subscription_observation_jobs <<PostgreSQL>> {
+    * name : varchar(40) <<PK>>
+    --
+      owner_token : uuid
+      lease_until : timestamptz
+      agency_cursor : uuid
+      order_cursor : uuid
+      event_cursor : uuid
+      last_started_at : timestamptz
+      last_completed_at : timestamptz
+      last_outcome : varchar(20)
+    * updated_at : timestamptz
+  }
+  entity "subscription_provider_checks" as pg_subscription_provider_checks <<PostgreSQL>> {
+    * order_id : uuid <<PK,FK>>
+    --
+    * last_checked_at : timestamptz
+    * next_check_at : timestamptz
+    * outcome : varchar(20)
+  }
 }
 
-entity "survey_forms" as survey_forms <<MongoDB, NEW V2>> {
-  * _id : ObjectId <<PK>>
-  --
-  * taskId : string
-  * title : string
-  questions : object[]
-  * createdBy : string
-  * createdAt : date
-  * updatedAt : date
-}
-note right of survey_forms
-  Child of survey Task — FR 3.6.25
-end note
-
-entity "survey_responses" as survey_responses <<MongoDB, NEW V2>> {
-  * _id : ObjectId <<PK>>
-  --
-  * surveyFormId : string
-  respondentId : string
-  * answers : object[]
-  * submittedAt : date
-}
-note right of survey_responses
-  Separated from survey_forms due to high write throughput
-end note
-
-entity "mail_templates" as mail_templates <<MongoDB, NEW V2>> {
-  * _id : ObjectId <<PK>>
-  --
-  workspaceId : string <<null for SYSTEM_DEFAULT>>
-  * name : string
-  * subject : string
-  * bodyHtml : string <<sanitized, max 100KB>>
-  * type : mail_template_type
-  attachments : array <<{attachmentId, name, contentType, size, s3Key}>>
-  clonedFromId : string
-  createdBy : string
-  * createdAt : date
-  * updatedAt : date
-  deletedAt : date <<soft delete>>
-}
-note right of mail_templates
-  FR 3.6.28-3.6.32
-  SYSTEM_DEFAULT templates are managed by Admin,
-  Workspaces can only clone them.
-end note
-
-' ============================================================
-' POSTGRESQL — MAIL SENDING (FR 3.6.32, business-service)
-' Same database as admin_email_outbox so that enqueue is
-' transactional and the worker can use FOR UPDATE SKIP LOCKED.
-' template_id is a soft reference to mail_templates (MongoDB).
-' ============================================================
-
-entity "mail_batches" as mail_batches <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  * workspace_id : uuid <<FK>>
-  * template_id : varchar(64) <<soft ref mail_templates>>
-  workspace_name : varchar(255)
-  * template_name : varchar(120)
-  * sent_by : uuid <<FK>>
-  * sender_email : varchar(255)
-  sender_name : varchar(255)
-  * kind : mail_batch_kind
-  * status : mail_batch_status
-  * subject : varchar(200) <<snapshot>>
-  * body_html : text <<snapshot, purged after 12 months>>
-  attachments : jsonb <<snapshot>>
-  scheduled_at : timestamptz
-  * timezone : varchar(64)
-  * total : int
-  * accepted : int
-  * rejected_count : int
-  * sent_count : int
-  * failed_count : int
-  * suppressed_count : int
-  * created_at : timestamptz
-  completed_at : timestamptz
-}
-
-entity "mail_deliveries" as mail_deliveries <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  * batch_id : uuid <<FK>>
-  * recipient : varchar(255)
-  recipient_name : varchar(255)
-  variables : jsonb
-  * rendered_subject : varchar(255)
-  * rendered_body_html : text <<purged after 12 months>>
-  * external_audience : boolean <<footer + List-Unsubscribe>>
-  * status : mail_delivery_status
-  * attempts : int
-  last_error : varchar(500)
-  * next_attempt_at : timestamptz
-  sent_at : timestamptz
-  * event_key : varchar(300) <<UQ>>
-}
-
-entity "mail_send_quota" as mail_send_quota <<PostgreSQL, NEW V2>> {
-  * day : date <<PK, Asia/Ho_Chi_Minh>>
-  * scope : varchar(16) <<PK, SYSTEM|WORKSPACE>>
-  * scope_id : varchar(64) <<PK>>
-  --
-  * sent_count : int
+package "PG 7 · AI Jobs & Product Video Production (7)" {
+  entity "ai_caption_generations" as pg_ai_caption_generations <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * workspace_id : uuid <<FK>>
+    * user_id : uuid <<FK>>
+      task_id : uuid
+    * request : jsonb
+    * variants : jsonb
+    * context : jsonb
+    * credits : int
+      chosen_type : varchar(20)
+      chosen_action : varchar(10)
+      final_text : text
+      chosen_at : timestamptz
+    * created_at : timestamptz
+  }
+  entity "ai_video_jobs" as pg_ai_video_jobs <<PostgreSQL>> {
+    * id : varchar(64) <<PK>>
+    --
+    * workspace_id : uuid <<FK>>
+    * user_id : uuid <<FK>>
+    * prompt : text
+      style_key : varchar(40)
+      ambassador_id : varchar(80)
+    * aspect_ratio : varchar(5)
+    * status : varchar(12)
+      video_url : text
+      error_code : varchar(60)
+      refunded_at : timestamptz
+    * created_at : timestamptz
+      finished_at : timestamptz
+      s3_key : varchar(300)
+      reservation_id : uuid <<FK>>
+  }
+  entity "product_video_productions" as pg_product_video_productions <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * workspace_id : uuid <<FK>>
+    * owner_id : uuid <<FK>>
+    * agency_id : uuid <<FK>>
+    * project_id : uuid <<FK>>
+    * state : varchar(32)
+    * revision : integer
+      render_id : uuid
+      output_key : text
+      output_sha256 : char(64)
+    * output_size : bigint
+      error_code : varchar(80)
+      lease_token : uuid
+      lease_until : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "product_video_plans" as pg_product_video_plans <<PostgreSQL>> {
+    * production_id : uuid <<PK,FK>>
+    * revision : integer <<PK>>
+    --
+    * plan_hash : char(64)
+    * plan_json : jsonb
+    * created_at : timestamptz
+  }
+  entity "product_video_quotes" as pg_product_video_quotes <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * production_id : uuid <<FK>>
+    * revision : integer <<FK>>
+      scene_id : uuid
+    * price_id : uuid <<FK>>
+    * unit_credits : bigint
+    * units : integer
+    * expires_at : timestamptz
+      consumed_key : varchar(128)
+    * created_at : timestamptz
+  }
+  entity "product_video_attempts" as pg_product_video_attempts <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * production_id : uuid <<FK>>
+    * revision : integer <<FK>>
+    * scene_id : uuid
+    * attempt : integer
+    * reservation_id : uuid <<FK,UQ>>
+    * payload_hash : char(64)
+    * state : varchar(24)
+      s3_key : text
+      sha256 : char(64)
+      file_size : bigint
+      error_code : varchar(80)
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "product_video_requests" as pg_product_video_requests <<PostgreSQL>> {
+    * workspace_id : uuid <<PK,FK>>
+    * owner_id : uuid <<PK,FK>>
+    * request_key : varchar(128) <<PK>>
+    --
+    * production_id : uuid <<FK>>
+    * request_hash : char(64)
+      quote_id : uuid <<FK,UQ>>
+    * created_at : timestamptz
+  }
 }
 
-entity "mail_suppressions" as mail_suppressions <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  * workspace_id : uuid <<FK>>
-  * email_lower : varchar(255)
-  * reason : varchar(32)
-  * created_at : timestamptz
+package "PG 8 · Storage, Quota, Add-ons & Google Drive (17)" {
+  entity "system_storage_pools" as pg_system_storage_pools <<PostgreSQL>> {
+    * provider : varchar(32) <<PK>>
+    --
+    * capacity_bytes : bigint
+    * physical_used_bytes : bigint
+    * reserved_peak_bytes : bigint
+      observed_at : timestamptz
+    * version : bigint
+    * updated_at : timestamptz
+  }
+  entity "agency_storage_usage" as pg_agency_storage_usage <<PostgreSQL>> {
+    * agency_id : uuid <<PK,FK>>
+    --
+    * used_bytes : bigint
+    * reserved_bytes : bigint
+      inventory_verified_at : timestamptz
+    * version : bigint
+    * updated_at : timestamptz
+  }
+  entity "agency_storage_reservations" as pg_agency_storage_reservations <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * workspace_id : uuid <<FK>>
+    * actor_id : uuid <<FK>>
+    * material_id : varchar(64) <<UQ>>
+    * request_key : varchar(128)
+    * fingerprint : varchar(64)
+    * provider : varchar(32)
+    * reserved_bytes : bigint
+      committed_bytes : bigint
+    * derivative : boolean
+    * state : varchar(16)
+    * phase : varchar(24)
+    * pool_hold_bytes : bigint
+      staging_cleaned_at : timestamptz
+      claim_token : uuid
+      claim_until : timestamptz
+    * expires_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+      owner_user_id : uuid <<FK>>
+  }
+  entity "storage_usage_entries" as pg_storage_usage_entries <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * operation_key : varchar(160) <<UQ>>
+    * agency_id : uuid <<FK>>
+    * workspace_id : uuid <<FK>>
+    * reservation_id : uuid <<FK>>
+    * material_id : varchar(64)
+    * kind : varchar(24)
+    * used_delta : bigint
+    * reserved_delta : bigint
+    * created_at : timestamptz
+      owner_user_id : uuid <<FK>>
+  }
+  entity "material_quota_releases" as pg_material_quota_releases <<PostgreSQL>> {
+    * material_id : varchar(64) <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * workspace_id : uuid <<FK>>
+    * released_bytes : bigint
+    * released_at : timestamptz
+  }
+  entity "material_audit_receipts" as pg_material_audit_receipts <<PostgreSQL>> {
+    * event_id : varchar(160) <<PK>>
+    --
+    * delivered_at : timestamptz
+  }
+  entity "agency_drive_connections" as pg_agency_drive_connections <<PostgreSQL>> {
+    * agency_id : uuid <<PK,FK>>
+    --
+    * connection_id : uuid <<UQ>>
+    * connected_by : uuid <<FK>>
+    * account_id : text
+    * account_email : text
+    * refresh_token_ciphertext : text
+    * root_folder_id : text
+    * connected : boolean
+    * capacity_revision : bigint
+      quota_full_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+    * disconnecting : boolean
+    * granted_scope : text
+  }
+  entity "workspace_drive_folders" as pg_workspace_drive_folders <<PostgreSQL>> {
+    * workspace_id : uuid <<PK,FK>>
+    --
+    * agency_id : uuid <<FK>>
+    * folder_id : text
+    * ordinal : bigint
+  }
+  entity "repository_drive_objects" as pg_repository_drive_objects <<PostgreSQL>> {
+    * object_key : text <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * connection_id : uuid
+    * file_id : text <<UQ>>
+    * created_at : timestamptz
+  }
+  entity "repository_drive_states" as pg_repository_drive_states <<PostgreSQL>> {
+    * state_hash : text <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * workspace_id : uuid <<FK>>
+    * actor_id : uuid <<FK>>
+    * verifier_ciphertext : text
+    * generation : bigint
+    * expires_at : timestamptz
+  }
+  entity "repository_drive_generations" as pg_repository_drive_generations <<PostgreSQL>> {
+    * agency_id : uuid <<PK,FK>>
+    --
+    * generation : bigint
+  }
+  entity "repository_drive_operations" as pg_repository_drive_operations <<PostgreSQL>> {
+    * agency_id : uuid <<PK,FK>>
+    --
+    * lease_token : uuid
+    * lease_until : timestamptz
+  }
+  entity "storage_addon_plans" as pg_storage_addon_plans <<PostgreSQL>> {
+    * code : text <<PK>>
+    --
+    * extra_bytes : bigint
+    * price_monthly : numeric(18,0)
+    * active : boolean
+  }
+  entity "storage_addon_subscriptions" as pg_storage_addon_subscriptions <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+      agency_id : uuid <<FK>>
+      owner_user_id : uuid <<FK>>
+    * plan_code : text <<FK>>
+    * extra_bytes : bigint
+    * order_id : uuid <<FK,UQ>>
+    * status : text
+    * current_period_start : timestamptz
+    * current_period_end : timestamptz
+  }
+  entity "client_vault_storage_usage" as pg_client_vault_storage_usage <<PostgreSQL>> {
+    * user_id : uuid <<PK,FK>>
+    --
+    * used_bytes : bigint
+    * reserved_bytes : bigint
+    * version : bigint
+      inventory_verified_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "client_vault_quota_releases" as pg_client_vault_quota_releases <<PostgreSQL>> {
+    * material_id : text <<PK>>
+    --
+    * owner_user_id : uuid <<FK>>
+    * released_bytes : bigint
+    * created_at : timestamptz
+  }
+  entity "repository_vault_migration_receipts" as pg_repository_vault_migration_receipts <<PostgreSQL>> {
+    * material_id : text <<PK>>
+    --
+    * agency_id : uuid <<FK>>
+    * owner_user_id : uuid <<FK>>
+    * transferred_bytes : bigint
+    * created_at : timestamptz
+  }
 }
 
-entity "mail_attachments" as mail_attachments <<PostgreSQL, NEW V2>> {
-  * id : uuid <<PK>>
-  --
-  * workspace_id : uuid <<FK>>
-  * uploaded_by : uuid <<FK>>
-  * name : varchar(255)
-  * content_type : varchar(100)
-  * size : bigint
-  * s3_key : varchar(500)
-  * kind : varchar(16) <<FILE|IMAGE>>
-  * bound : boolean
-  * created_at : timestamptz
+package "PG 9 · Mail Sending, Newsletter & Engagement (7)" {
+  entity "mail_attachments" as pg_mail_attachments <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * workspace_id : uuid <<FK>>
+    * uploaded_by : uuid <<FK>>
+    * name : varchar(255)
+    * content_type : varchar(100)
+    * size : bigint
+    * s3_key : varchar(500)
+    * kind : varchar(16)
+    * bound : boolean
+    * created_at : timestamptz
+  }
+  entity "mail_batches" as pg_mail_batches <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * workspace_id : uuid <<FK>>
+      workspace_name : varchar(255)
+    * template_id : varchar(64) <<FK>>
+    * template_name : varchar(120)
+    * sent_by : uuid <<FK>>
+    * sender_email : varchar(255)
+      sender_name : varchar(255)
+    * kind : varchar(16)
+    * status : varchar(16)
+    * subject : varchar(200)
+    * body_html : text
+      attachments : jsonb
+      scheduled_at : timestamptz
+    * timezone : varchar(64)
+    * total : int
+    * accepted : int
+    * rejected_count : int
+    * sent_count : int
+    * failed_count : int
+    * suppressed_count : int
+    * created_at : timestamptz
+      completed_at : timestamptz
+      scope : varchar(32)
+      agency_id : uuid <<FK>>
+  }
+  entity "mail_deliveries" as pg_mail_deliveries <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * batch_id : uuid <<FK>>
+    * recipient : varchar(255)
+      recipient_name : varchar(255)
+      variables : jsonb
+    * rendered_subject : varchar(255)
+    * rendered_body_html : text
+    * external_audience : boolean
+    * status : varchar(16)
+    * attempts : int
+      last_error : varchar(500)
+    * next_attempt_at : timestamptz
+      sent_at : timestamptz
+    * event_key : varchar(300) <<UQ>>
+  }
+  entity "mail_send_quota" as pg_mail_send_quota <<PostgreSQL>> {
+    * day : date <<PK>>
+    * scope : varchar(16) <<PK>>
+    * scope_id : varchar(64) <<PK>>
+    --
+    * sent_count : int
+  }
+  entity "mail_suppressions" as pg_mail_suppressions <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * workspace_id : uuid <<FK>>
+    * email_lower : varchar(255)
+    * reason : varchar(32)
+    * created_at : timestamptz
+      agency_id : uuid <<FK>>
+      client_profile_id : uuid
+  }
+  entity "newsletter_usage" as pg_newsletter_usage <<PostgreSQL>> {
+    * agency_id : uuid <<PK,FK>>
+    * period : varchar(10) <<PK>>
+    --
+    * used : integer
+  }
+  entity "engagement_reminders" as pg_engagement_reminders <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * kind : varchar(32)
+    * recipient_id : uuid <<FK>>
+    * subject_id : uuid
+    * sent_count : int
+    * first_triggered_at : timestamptz
+      last_sent_at : timestamptz
+      resolved_at : timestamptz
+  }
 }
 
-mail_batches ||--o{ mail_deliveries : "1..N recipients"
-workspaces ||--o{ mail_batches : "sends"
-workspaces ||--o{ mail_suppressions : "scoped"
-workspaces ||--o{ mail_attachments : "uploads"
-
-entity "social_accounts" as social_accounts <<MongoDB>> {
-  * _id : ObjectId <<PK>>
-  --
-  * workspaceId : string
-  clientProfileId : string
-  * platform : social_platform
-  * accountName : string
-  * accountId : string
-  * encryptedToken : string
-  * encryptedIv : string
-  * tokenExpiresAt : date
-  * tokenStatus : social_account_status
-  * isActive : boolean
-  * createdAt : date
-  * updatedAt : date
-}
-note right of social_accounts
-  platform: FACEBOOK | INSTAGRAM | TIKTOK | THREADS
-  (4 supported social platforms: FACEBOOK, INSTAGRAM, TIKTOK, THREADS)
-end note
-
-entity "notifications" as notifications <<MongoDB>> {
-  * _id : ObjectId <<PK>>
-  --
-  * workspaceId : string
-  * userId : string
-  * type : notification_type
-  * title : string
-  body : string
-  metadata : object
-  * isRead : boolean
-  * createdAt : date
-}
-
-' ============================================================
-' RELATIONSHIPS — PostgreSQL physical FKs
-' ============================================================
-
-users ||--o{ oauth
-users ||--o{ refresh_tokens
-users ||--o| system_roles
-users ||--o{ agencies : owner_id
-users }o--o{ agency_members
-agencies ||--o{ agency_members
-agencies ||--o{ agency_invitations
-agencies ||--o{ workspaces
-agencies ||--o{ workspace_templates
-agencies ||--o{ collaborators
-agencies ||--|| agency_credit_wallets
-agencies ||--o{ workspace_credit_limits
-workspaces ||--o{ workspace_members
-workspaces ||--o{ workspace_invitations
-workspaces ||--o| ws_media_packages
-client_profiles ||--o{ workspace_members
-media_packages ||--o{ workspaces : media_package_id
-media_packages ||--o{ ws_media_packages
-ws_media_packages ||--o{ media_campaigns
-media_campaigns ||--o{ campaign_collaborators
-collaborators ||--o{ campaign_collaborators
-users ||--o| user_subscriptions
-subscription_plans ||--o{ user_subscriptions
-users ||--o{ transactions
-
-' MongoDB soft refs (no physical FK — dashed line in diagram if needed)
-' ============================================================
-' ADDITIONS SYNCED FROM CODEBASE & MIGRATIONS (2026-11-12)
-' ============================================================
-
-entity "newsletter_usage" as newsletter_usage <<PostgreSQL>> {
-  * agency_id : uuid <<PK, FK>>
-  * period : varchar(10) <<PK>>
-  --
-  * used : integer
+package "PG 10 · BrandHub Academy & Watch Telemetry (3)" {
+  entity "academy_lessons" as pg_academy_lessons <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * lesson_key : varchar(120) <<UQ>>
+    * slug : varchar(120)
+    * global_index : integer
+    * course_id : varchar(100)
+    * course_slug : varchar(120)
+    * course_num : integer
+    * course_title_vi : varchar(255)
+    * course_title_en : varchar(255)
+    * target_role : varchar(32)
+    * workspace_mode : varchar(32)
+    * title_vi : varchar(300)
+    * title_en : varchar(300)
+    * summary_vi : text
+    * duration_sec_h : integer
+    * duration_sec_v : integer
+    * fps : integer
+    * video_url_h : varchar(512)
+    * video_url_v : varchar(512)
+      poster_url_h : varchar(512)
+      poster_url_v : varchar(512)
+    * public_visible : boolean
+    * featured_on_landing : boolean
+    * editorial_only : boolean
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "academy_user_progress" as pg_academy_user_progress <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * lesson_key : varchar(120) <<FK>>
+    * course_id : varchar(100)
+    * best_watch_seconds : integer
+    * last_position_sec : integer
+    * best_completion_percent : double
+    * completed : boolean
+    * watch_count : integer
+      completed_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "academy_watch_sessions" as pg_academy_watch_sessions <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * session_token : varchar(128) <<UQ>>
+      user_id : uuid <<FK>>
+      user_email : varchar(255)
+      user_display_name : varchar(255)
+    * viewer_role : varchar(32)
+      workspace_mode : varchar(32)
+    * lesson_key : varchar(120) <<FK>>
+    * course_id : varchar(100)
+    * aspect_ratio : varchar(16)
+    * entry_surface : varchar(32)
+    * watched_seconds : integer
+    * max_position_sec : integer
+    * duration_sec : integer
+    * completion_percent : double
+    * completed : boolean
+    * started_at : timestamptz
+    * last_heartbeat_at : timestamptz
+  }
 }
 
-entity "product_video_productions" as pv_prod <<PostgreSQL>> {
-  * id : uuid <<PK>>
-  --
-  * workspace_id : uuid <<FK>>
-  * owner_id : uuid <<FK>>
-  * agency_id : uuid <<FK>>
-  * project_id : uuid
-  * state : varchar(32)
-  * revision : integer
+package "PG 11 · Admin, Moderation, Notifications & Audit (9)" {
+  entity "audit_logs" as pg_audit_logs <<PostgreSQL>> {
+    * id : bigserial <<PK>>
+    --
+      agency_id : uuid <<FK>>
+    * user_id : uuid <<FK>>
+    * action : audit_action
+    * resource_type : varchar(50)
+      resource_id : varchar(255)
+      ip_address : varchar(45)
+      user_agent : varchar(512)
+      old_value : jsonb
+      new_value : jsonb
+    * created_at : timestamptz
+  }
+  entity "user_strikes" as pg_user_strikes <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * level : varchar(10)
+    * category : varchar(100)
+    * reason : varchar(2000)
+    * created_by : uuid <<FK>>
+    * created_at : timestamptz
+    * expires_at : timestamptz
+      converted_to_id : uuid <<FK>>
+      removed_by : uuid <<FK>>
+      removed_at : timestamptz
+      removal_reason : varchar(2000)
+  }
+  entity "sanction_reviews" as pg_sanction_reviews <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * status : varchar(20)
+    * created_at : timestamptz
+      resolved_at : timestamptz
+      resolved_by : uuid <<FK>>
+      reason : varchar(2000)
+  }
+  entity "admin_account_operations" as pg_admin_account_operations <<PostgreSQL>> {
+    * user_id : uuid <<PK,FK>>
+    * operation_id : uuid <<PK>>
+    --
+    * payload_hash : varchar(64)
+    * created_at : timestamptz
+  }
+  entity "admin_email_outbox" as pg_admin_email_outbox <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * event_key : varchar(150) <<UQ>>
+    * recipient : varchar(255)
+    * subject : varchar(255)
+    * body : text
+    * created_at : timestamptz
+      sent_at : timestamptz
+    * next_attempt_at : timestamptz
+    * attempts : integer
+      notification_id : uuid <<FK>>
+      failed_at : timestamptz
+      last_error : varchar(255)
+      attachment_ref : varchar(100)
+  }
+  entity "admin_notifications" as pg_admin_notifications <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * title : varchar(200)
+    * content : varchar(5000)
+    * type : varchar(20)
+    * target_type : varchar(20)
+    * target_values : text[]
+      action_url : varchar(500)
+      layout_json : text
+    * status : varchar(12)
+      scheduled_at : timestamptz
+      sent_at : timestamptz
+      recipient_count : integer
+    * created_by : uuid <<FK>>
+    * created_at : timestamptz
+    * updated_at : timestamptz
+    * row_version : bigint
+  }
+  entity "admin_report_exports" as pg_admin_report_exports <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * report_type : varchar(20)
+    * period_start : date
+    * period_end : date
+    * timezone : varchar(40)
+    * as_of : timestamptz
+    * row_count : integer
+    * file_name : varchar(120)
+    * file_size : integer
+      content : bytea
+    * token_hash : char(64)
+    * expires_at : timestamptz
+    * created_by : uuid <<FK>>
+    * created_at : timestamptz
+  }
+  entity "content_moderation_reviews" as pg_content_moderation_reviews <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * post_id : varchar(64) <<FK>>
+    * content_version : bigint
+    * content_hash : char(64)
+      workspace_id : uuid
+    * author_id : uuid <<FK>>
+    * source : varchar(20)
+    * reason : varchar(2000)
+    * status : varchar(10)
+      decision_note : varchar(2000)
+      strike_level : varchar(10)
+      strike_category : varchar(100)
+      reviewed_by : uuid <<FK>>
+      reviewed_at : timestamptz
+    * created_at : timestamptz
+    * row_version : bigint
+  }
+  entity "user_notifications" as pg_user_notifications <<PostgreSQL>> {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+      notification_id : uuid <<FK>>
+    * type : varchar(20)
+    * title : varchar(200)
+    * content : varchar(5000)
+      action_url : varchar(500)
+    * created_at : timestamptz
+      read_at : timestamptz
+  }
 }
 
-entity "product_video_plans" as pv_plans <<PostgreSQL>> {
-  * production_id : uuid <<PK, FK>>
-  * revision : integer <<PK>>
-  --
-  * plan_hash : varchar(64)
-  * plan_json : jsonb
+package "PG 12 · Infrastructure Schema Metadata (1)" {
+  entity "brandhub_schema_migrations" as pg_brandhub_schema_migrations <<PostgreSQL>> {
+    * version : text <<PK>>
+    --
+    * applied_at : timestamptz
+    * description : text
+  }
 }
 
-entity "product_video_quotes" as pv_quotes <<PostgreSQL>> {
-  * id : uuid <<PK>>
-  --
-  * production_id : uuid <<FK>>
-  * price_id : uuid <<FK>>
-  * unit_credits : bigint
-  * units : integer
+package "MG 1 · Tasks, Workflow, Sections, Surveys & Moodboard (14)" {
+  entity "tasks" as mg_tasks <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string <<Ref>>
+      campaignId : string <<Ref>>
+      campaignWorkItemId : string
+    * type : string
+    * name : string
+      dueDate : date
+      plannedStartDate : date
+      subtasks : array
+      publishDate : date
+    * status : string
+      reviewStep : string
+      assigneeId : string
+      supervisorId : string
+      qcAssigneeId : string
+    * requiresClientApproval : bool
+      description : string
+    * approvalRound : int
+      lastSubmission : object
+    * typeMetadata : object
+      sourceType : string
+      sourceRefId : string
+      createdBy : string
+      priority : string
+      meetingUrl : string
+      meetingExpiresAt : date
+      partnerIds : array
+      creationApproval : object
+      workflowRevision : long
+      inputReferences : array
+      detailIdentifiedAt : date
+      detailIdentifiedBy : string
+      assignedAt : date
+      assignedBy : string
+      firstStartedAt : date
+      firstStartedBy : string
+      finishedAt : date
+      cancellation : object
+    * createdAt : date
+    * updatedAt : date
+      id : string
+      parentTaskId : string
+      supervisorOverrideId : string
+      subtaskRole : string
+      acceptanceCriteria : string
+  }
+  entity "task_approvals" as mg_task_approvals <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * taskId : string <<Ref>>
+    * approvalRound : int
+    * step : string
+    * action : string
+    * actorId : string
+      comment : string
+    * createdAt : date
+  }
+  entity "task_comments" as mg_task_comments <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string
+    * taskId : string <<Ref>>
+    * authorId : string
+    * authorRole : string
+    * authorDisplayName : string
+    * content : string
+    * mentions : array
+    * attachmentIds : array
+    * clientRequestId : string
+    * createdAt : date
+  }
+  entity "task_comment_uploads" as mg_task_comment_uploads <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string
+    * taskId : string <<Ref>>
+    * uploadedBy : string
+    * storageKey : string
+      originalName : string
+    * contentType : string
+    * byteSize : long
+    * state : string
+      commentId : string
+      attachedAt : date
+      leaseUntil : date
+    * createdAt : date
+    * expiresAt : date
+  }
+  entity "task_notification_outbox" as mg_task_notification_outbox <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * eventKey : string
+    * workspaceId : string
+    * taskId : string <<Ref>>
+    * actorId : string
+    * recipientId : string
+    * eventType : string
+      approvalRound : int
+      reviewStep : string
+      decisionId : string
+      postId : string
+      postContentVersion : long
+    * payload : object
+    * status : string
+    * attempts : long
+    * availableAt : date
+    * createdAt : date
+    * updatedAt : date
+      leaseOwner : string
+      leaseUntil : date
+      deliveredAt : date
+  }
+  entity "task_sections" as mg_task_sections <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string
+    * taskId : string <<Ref>>
+    * sectionKey : string
+    * visibility : string
+    * status : string
+    * revision : long
+      versionCount : int
+      submittedRevision : long
+      submittedVersionNo : int
+      approvedPressReleaseVersions : array
+      clientRevisionRequested : bool
+      content : object
+      returnNote : string
+      returnedBy : string
+      lastEditorRole : string
+      clientPendingSince : date
+      clientReminderSentAt : date
+      updatedBy : string
+    * updatedAt : date
+  }
+  entity "task_section_versions" as mg_task_section_versions <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string
+    * taskId : string <<Ref>>
+    * sectionKey : string
+    * versionNo : long
+      content : object
+    * submittedBy : string
+    * submittedAt : date
+  }
+  entity "task_section_events" as mg_task_section_events <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string
+    * taskId : string <<Ref>>
+    * sectionKey : string
+    * action : string
+    * actorId : string
+      note : string
+      fromStatus : string
+      toStatus : string
+    * at : date
+  }
+  entity "content_requests" as mg_content_requests <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string <<Ref>>
+    * requestedBy : string
+    * title : string
+    * description : string
+    * type : string
+    * dueDate : date
+    * status : string
+    * version : long
+    * history : array
+      generatedTaskId : string <<Ref>>
+      reviewedBy : string
+      reviewedAt : date
+      decisionNote : string
+      decidedBy : string
+      decidedAt : date
+    * createdAt : date
+    * updatedAt : date
+      action : string
+      actorId : string
+      at : date
+      note : string
+  }
+  entity "surveys" as mg_surveys <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      workspaceId : string
+      taskId : string <<Ref>>
+      publicToken : string
+      formName : string
+      title : string
+      description : string
+      bannerUrl : string
+      spreadsheetId : string
+      spreadsheetUrl : string
+      questions : array
+      status : string
+      createdAt : date
+      updatedAt : date
+  }
+  entity "survey_responses" as mg_survey_responses <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      surveyId : string <<Ref>>
+      taskId : string
+      submittedAt : date
+      answers : array
+  }
+  entity "event_plans" as mg_event_plans <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * taskId : string <<Ref>>
+    * contentVersion : int
+    * createdAt : date
+    * updatedAt : date
+      planContent : string
+      referenceLinks : array
+      recommendations : array
+  }
+  entity "press_recommendations" as mg_press_recommendations <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * taskId : string <<Ref>>
+    * contentVersion : int
+    * createdAt : date
+    * updatedAt : date
+      planContent : string
+      referenceLinks : array
+      recommendations : array
+  }
+  entity "workspace_moodboard_items" as mg_workspace_moodboard_items <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      workspaceId : string <<Ref>>
+      campaignId : string <<Ref>>
+      taskId : string <<Ref>>
+      provider : string
+      mediaType : string
+      title : string
+      summary : string
+      thumbnailUrl : string
+      mediaUrl : string
+      sourceUrl : string
+      authorName : string
+      authorUrl : string
+      licenseLabel : string
+      dominantColor : string
+      width : int
+      height : int
+      durationSeconds : int
+      tags : array
+      note : string
+      approvalStatus : string
+      approvedBy : string
+      approvedByName : string
+      approvedAt : date
+      createdBy : string
+      createdByName : string
+      createdByRole : string
+      createdAt : date
+      updatedAt : date
+  }
 }
 
-entity "product_video_attempts" as pv_attempts <<PostgreSQL>> {
-  * id : uuid <<PK>>
-  --
-  * production_id : uuid <<FK>>
-  * reservation_id : uuid <<FK>>
-  * scene_id : uuid
-  * attempt : integer
-  * state : varchar(32)
+package "MG 2 · Social Accounts, Posts & Publishing (4)" {
+  entity "social_accounts" as mg_social_accounts <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspace_id : string <<Ref>>
+      client_id : string
+    * platform : string
+    * account_name : string
+    * account_id : string
+      avatar_url : string
+    * encrypted_token : string
+      encrypted_refresh_token : string
+    * encrypted_iv : string
+    * token_status : string
+    * is_active : bool
+      token_expires_at : date
+      created_at : date
+      updated_at : date
+  }
+  entity "posts" as mg_posts <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspace_id : string <<Ref>>
+      task_id : string <<Ref>>
+    * created_by : string
+    * content_text : string
+      target_platforms : array
+      platform_captions : object
+      platform_placements : object
+    * platform : string
+      placement : string
+    * status : string
+      scheduled_at : date
+    * ai_generated : bool
+      content_version : long
+      platform_data : object
+      hashtags : array
+      media : array
+      platform_post_id : string
+      platform_post_url : string
+      reaction_count : long
+      comment_count : long
+      share_count : long
+      reaction_breakdown : object
+      impression_count : long
+      reach_count : long
+      click_count : long
+      saved_count : long
+      engagement_updated_at : date
+      published_at : date
+      error_code : string
+      error_message : string
+      publish_attempt : int
+      publish_result_version : long
+      schedule_dispatch_lease_until : date
+      created_at : date
+      updated_at : date
+      cached_comments : array
+      client_id : string
+  }
+  entity "post_versions" as mg_post_versions <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * post_id : string <<Ref>>
+    * version : long
+      workspace_id : string
+      created_by : string
+      content_text : string
+      hashtags : array
+      media : array
+      target_platforms : array
+    * content_hash : string
+    * captured_at : date
+  }
+  entity "publish_logs" as mg_publish_logs <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspace_id : string
+    * post_id : string <<Ref>>
+    * platform : string
+    * result : string
+    * retry_count : int
+  }
 }
 
-entity "product_video_requests" as pv_requests <<PostgreSQL>> {
-  * workspace_id : uuid <<PK, FK>>
-  * owner_id : uuid <<PK, FK>>
-  * request_key : varchar(128) <<PK>>
-  --
-  * production_id : uuid <<FK>>
-  quote_id : uuid <<FK>>
+package "MG 3 · Workspace Chat & Realtime Agora Calls (8)" {
+  entity "chat_channels" as mg_chat_channels <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string <<Ref>>
+    * name : string
+      description : string
+    * type : string
+    * createdBy : string
+    * creationKey : string
+    * memberUserIds : array
+      archived : bool
+      managersOnly : bool
+    * createdAt : date
+      nameKey : string
+  }
+  entity "chat_channel_reads" as mg_chat_channel_reads <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string
+    * channelId : string <<Ref>>
+    * userId : string
+    * lastReadAt : date
+    * lastReadMessageId : string
+  }
+  entity "chat_messages" as mg_chat_messages <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string
+    * senderMemberId : string
+    * senderUserId : string
+    * senderRole : string
+    * senderDisplayName : string
+    * content : string
+      richContent : object
+    * contextType : string
+      contextId : string
+    * clientMessageId : string
+    * createdAt : date
+      attachmentIds : array
+      channelId : string <<Ref>>
+      threadRootId : string
+      reactions : object
+      pinned : bool
+      mentionUserIds : array
+      pendingNotificationRecipients : array
+      notificationAvailableAt : date
+      notificationLeaseUntil : date
+      notificationLeaseOwner : string
+  }
+  entity "chat_read_states" as mg_chat_read_states <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string
+    * userId : string
+    * lastReadMessageId : string
+    * lastReadAt : date
+  }
+  entity "chat_notification_preferences" as mg_chat_notification_preferences <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string
+    * userId : string
+      dnd : bool
+      mutedChannelIds : array
+  }
+  entity "chat_calls" as mg_chat_calls <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string
+    * channelId : string <<Ref>>
+    * callerId : string
+    * calleeId : string
+    * participantIds : array
+      activeParticipantIds : array
+    * state : string
+    * revision : int
+    * createdAt : date
+    * updatedAt : date
+    * expiresAt : date
+      acceptedAt : date
+      connectedAt : date
+      callerHeartbeatAt : date
+      calleeHeartbeatAt : date
+      connectedParticipantIds : array
+      endedAt : date
+      endedBy : string
+      endReason : string
+  }
+  entity "chat_scheduled_messages" as mg_chat_scheduled_messages <<MongoDB>> {
+    * _id : objectId <<PK>>
+    --
+    * workspaceId : string
+    * senderUserId : string
+    * channelId : string <<Ref>>
+    * clientMessageId : string
+    * deliveryMessageId : string
+    * requestHash : string
+    * content : string
+      richContent : object
+    * mentionUserIds : array
+    * contextType : string
+      contextId : string
+      threadRootId : string
+    * scheduledAt : date
+    * availableAt : date
+    * timeZone : string
+    * status : string
+    * revision : int
+    * attempts : int
+      leaseOwner : string
+      leaseUntil : date
+    * createdAt : date
+    * updatedAt : date
+      sentAt : date
+      cancelledAt : date
+      sentMessageId : string
+      errorCode : string
+      broadcastPending : bool
+      attachmentIds : array
+  }
+  entity "chat_attachments" as mg_chat_attachments <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string
+    * channelId : string <<Ref>>
+    * uploadedBy : string
+    * source : string
+    * state : string
+    * filename : string
+    * mimeType : string
+    * byteSize : int
+    * storageProvider : string
+    * storageKey : string
+      materialId : string
+      materialWorkspaceId : string
+      versionNumber : int
+    * createdAt : date
+      expiresAt : date
+  }
 }
 
-entity "task_sections" as task_sections <<MongoDB>> {
-  * _id : string <<PK>>
-  --
-  * taskId : string
-  * sectionKey : string
-  * status : string
-  * revision : long
+package "MG 4 · Material Repository, Client Vault & Watermark (8)" {
+  entity "materials" as mg_materials <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspace_id : string <<Ref>>
+    * status : string
+    * storage_provider : string
+    * visibility : string
+    * purpose : string
+    * media_kind : string
+    * created_by : string
+    * version : long
+      name : string
+      scope_type : string
+      owner_user_id : string
+      folder_id : string <<Ref>>
+      ancestor_folder_ids : string
+      sort_key : string
+      content_hash : string
+      current_version_number : int
+      deletion_batch_id : string
+      original_name : string
+      type : string
+      mime_type : string
+      file_size : long
+      url : string
+      s3_key : string
+      client_profile_id : string
+      session_id : string
+      normalized_name : string
+      draft : bool
+      ai_source : string
+      deleted_at : date
+      deleted_by : string
+      purge_after : date
+      purge_requested_at : date
+      purge_requested_by : string
+      next_purge_attempt_at : date
+      purge_lease_owner : string
+      purge_lease_until : date
+      purge_blocked_reason : string
+      purge_last_error : string
+      object_deleted_at : date
+      purged_at : date
+      quota_released_at : date
+      access_state : string
+      access_revision : long
+      parent_material_id : string
+      task_id : string
+      task_footage_only : bool
+      watermark_meta : string
+      updated_by : string
+      created_at : date
+      updated_at : date
+  }
+  entity "material_folders" as mg_material_folders <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      scope_type : string
+      workspace_id : string
+      parent_folder_id : string
+      normalized_name : string
+      owner_user_id : string
+      ancestor_ids : string
+  }
+  entity "material_versions" as mg_material_versions <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      material_id : string <<Ref>>
+      version_number : string
+  }
+  entity "material_upload_sessions" as mg_material_upload_sessions <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      workspace_id : string
+      staging_key : string
+      state : string
+      expires_at : date
+  }
+  entity "material_references" as mg_material_references <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      workspace_id : string
+      material_id : string <<Ref>>
+      source_type : string
+      source_id : string
+  }
+  entity "material_audit_outbox" as mg_material_audit_outbox <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      workspace_id : string
+      material_id : string <<Ref>>
+      delta_bytes : long
+      delivered : bool
+      created_at : date
+  }
+  entity "client_vault_shares" as mg_client_vault_shares <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      workspace_id : string
+      owner_user_id : string
+      resource_type : string
+      resource_id : string
+      client_profile_id : string <<Ref>>
+  }
+  entity "watermark_presets" as mg_watermark_presets <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      workspace_id : string <<Ref>>
+      client_profile_id : string
+      name : string
+      is_default : bool
+      config : string
+      created_by : string
+      created_at : date
+      updated_at : date
+  }
 }
 
-entity "task_section_versions" as task_section_versions <<MongoDB>> {
-  * _id : string <<PK>>
-  --
-  * taskId : string
-  * sectionKey : string
-  * versionNo : long
+package "MG 5 · Video Studio, Auto-Edit & AI Video Journals (9)" {
+  entity "video_projects" as mg_video_projects <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      workspaceId : string <<Ref>>
+      ownerId : string
+      agencyId : string
+      revision : long
+      snapshotJson : string
+      manifestJson : string
+      name : string
+      createdAt : date
+      updatedAt : date
+      projectId : string
+  }
+  entity "video_project_assets" as mg_video_project_assets <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      assetId : string
+      workspaceId : string
+      ownerId : string
+      agencyId : string
+      sessionId : string
+      state : string
+      name : string
+      mimeType : string
+      sizeBytes : long
+      sha256 : string
+      metadataJson : string
+      provider : string
+      canonicalKey : string
+      createdAt : date
+      projectId : string <<Ref>>
+  }
+  entity "video_project_upload_sessions" as mg_video_project_upload_sessions <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      assetId : string
+      workspaceId : string
+      ownerId : string
+      agencyId : string
+      provider : string
+      stagingKey : string
+      canonicalKey : string
+      name : string
+      mimeType : string
+      sizeBytes : long
+      sha256 : string
+      metadataJson : string
+      state : string
+      expiresAt : date
+      createdAt : date
+      updatedAt : date
+      projectId : string <<Ref>>
+  }
+  entity "video_auto_edits" as mg_video_auto_edits <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      ownerId : string
+      agencyId : string
+      projectId : string <<Ref>>
+      baseRevision : long
+      requestHash : string
+      envelopeJson : string
+      payloadHash : string
+      reservationId : string
+      state : string
+      stage : string
+      progress : int
+      errorCode : string
+      planJson : string
+      planHash : string
+      renderMp4 : bool
+      planSummary : string
+      agentJson : string
+      parentJobId : string
+      notesJson : string
+      questionsJson : string
+      outputJson : string
+      outputSha256 : string
+      outputSizeBytes : long
+      outputSessionId : string
+      leaseToken : string
+      leaseUntil : date
+      createdAt : date
+      updatedAt : date
+      workspaceId : string
+  }
+  entity "product_video_executions" as mg_product_video_executions <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      fingerprint : string
+      kind : string
+      payload : object
+      status : string
+      lease_token : string
+      lease_until : date
+      created_at : date
+      updated_at : date
+  }
+  entity "product_video_references" as mg_product_video_references <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      image : object
+  }
+  entity "video_edit_executions" as mg_video_edit_executions <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      fingerprint : string
+      kind : string
+      payload : object
+      status : string
+      lease_token : string
+      lease_until : date
+      created_at : date
+      updated_at : date
+  }
+  entity "video_edit_memory" as mg_video_edit_memory <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      notes : array
+      updated_at : date
+  }
+  entity "video_edit_lessons" as mg_video_edit_lessons <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      message : string
+      count : int
+      last_seen : date
+  }
 }
 
-entity "task_section_events" as task_section_events <<MongoDB>> {
-  * _id : string <<PK>>
-  --
-  * taskId : string
-  * sectionKey : string
-  * action : string
+package "MG 6 · Editorial CMS, Mail Templates & Recipient Groups (3)" {
+  entity "editorial_entries" as mg_editorial_entries <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      entryId : string <<Ref>>
+      kind : string
+      revision : long
+      draftJson : string
+      publishedJson : string
+      publishedRoute : string
+      publicSeo : bool
+      hasDraft : bool
+      title : string
+      publishedAt : date
+      updatedAt : date
+      history : array
+  }
+  entity "mail_templates" as mg_mail_templates <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      workspaceId : string <<Ref>>
+    * name : string
+    * subject : string
+      bodyHtml : string
+    * type : string
+      scope : string
+      agencyId : string
+      layoutJson : string
+      category : string
+      attachments : array
+      clonedFromId : string
+      createdBy : string
+    * createdAt : date
+    * updatedAt : date
+      deletedAt : date
+  }
+  entity "mail_recipient_groups" as mg_mail_recipient_groups <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspaceId : string <<Ref>>
+    * name : string
+    * recipients : array
+      createdBy : string
+    * createdAt : date
+  }
 }
 
-entity "material_folders" as material_folders <<MongoDB>> {
-  * _id : string <<PK>>
-  --
-  * scope_type : string
-  workspace_id : string
-  owner_user_id : string
-  parent_folder_id : string
+package "MG 7 · Infrastructure Monitoring (4)" {
+  entity "monitoring_servers" as mg_monitoring_servers <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * name : string
+    * ipAddress : string
+    * environment : string
+    * deployedServices : array
+    * agentTokenHash : string
+      cpuPercent : decimal
+      ramPercent : decimal
+      diskPercent : decimal
+      uptimeSeconds : long
+      lastSeenAt : date
+    * createdAt : date
+    * updatedAt : date
+  }
+  entity "monitoring_collectors" as mg_monitoring_collectors <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * name : string
+      serverId : string <<Ref>>
+    * tokenHash : string
+      lastSeenAt : date
+    * createdAt : date
+    * updatedAt : date
+  }
+  entity "monitoring_enrollments" as mg_monitoring_enrollments <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * name : string
+    * environment : string
+    * expiresAt : date
+  }
+  entity "monitoring_health_targets" as mg_monitoring_health_targets <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * name : string
+    * kind : string
+    * environment : string
+      serverId : string
+      serviceName : string
+      instanceId : string
+    * collectorId : string <<Ref>>
+    * checkScope : string
+    * probeType : string
+      probeConfig : object
+      assertion : object
+      credentialRef : string
+    * intervalSeconds : int
+    * timeoutSeconds : int
+    * staleAfterSeconds : int
+    * catalogVersion : long
+    * createdAt : date
+    * updatedAt : date
+      latestResult : object
+  }
 }
 
-entity "material_versions" as material_versions <<MongoDB>> {
-  * _id : string <<PK>>
-  --
-  * material_id : string
-  * version_number : int
-  * s3_key : string
+package "MG 8 · AI Knowledge, Usage Logs, Notifications & Reports (4)" {
+  entity "knowledge_documents" as mg_knowledge_documents <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspace_id : string <<Ref>>
+    * title : string
+    * content : string
+      client_id : string
+  }
+  entity "notifications" as mg_notifications <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspace_id : string
+    * user_id : string
+    * type : string
+    * title : string
+    * is_read : bool
+      created_at : string
+  }
+  entity "ai_usage_logs" as mg_ai_usage_logs <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspace_id : string
+    * feature : string
+    * model : string
+    * success : bool
+      created_at : string
+  }
+  entity "report_jobs" as mg_report_jobs <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspace_id : string
+    * requested_by : string
+    * status : string
+  }
 }
 
-entity "client_vault_shares" as client_vault_shares <<MongoDB>> {
-  * _id : string <<PK>>
-  --
-  * workspace_id : string
-  * owner_user_id : string
-  * client_profile_id : string
-  * resource_id : string
+package "MG 9 · Legacy V1 / Seed Compatibility (5)" {
+  entity "users" as mg_users <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * email : string
+    * full_name : string
+    * role : string
+    * status : string
+    * is_active : bool
+    * created_at : date
+    * updated_at : date
+      workspace_id : string
+  }
+  entity "workspaces" as mg_workspaces <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * name : string
+    * slug : string
+    * owner_id : string
+    * plan : string
+    * is_active : bool
+  }
+  entity "workspace_members" as mg_workspace_members <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspace_id : string
+    * user_id : string
+    * role : string
+    * is_active : bool
+  }
+  entity "clients" as mg_clients <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+    * workspace_id : string
+    * name : string
+    * portal_access_enabled : bool
+  }
+  entity "seed_runs" as mg_seed_runs <<MongoDB>> {
+    * _id : string <<PK>>
+    --
+      dataset : string
+      status : string
+      created_at : date
+  }
 }
 
-entity "video_projects" as video_projects <<MongoDB>> {
-  * _id : string <<PK>>
-  --
-  * projectId : string
-  * workspaceId : string
-  * revision : long
-}
+' ── Physical PostgreSQL Foreign Keys ──
+pg_users ||--o{ pg_user_oauth_providers : "user_id"
+pg_users ||--o{ pg_user_refresh_tokens : "user_id"
+pg_users ||--o{ pg_user_system_roles : "user_id"
+pg_users ||--o{ pg_user_system_roles : "granted_by"
+pg_users ||--o{ pg_agencies : "owner_id"
+pg_agencies ||--o{ pg_agency_members : "agency_id"
+pg_users ||--o{ pg_agency_members : "user_id"
+pg_agencies ||--o{ pg_agency_invitations : "agency_id"
+pg_users ||--o{ pg_agency_invitations : "invited_by"
+pg_workspaces ||--o{ pg_agency_invitations : "workspace_id"
+pg_users ||--o{ pg_client_profiles : "user_id"
+pg_agencies ||--o{ pg_workspaces : "agency_id"
+pg_users ||--o{ pg_workspaces : "created_by"
+pg_workspace_media_packages ||--o{ pg_workspaces : "workspace_media_package_id"
+pg_workspaces ||--o{ pg_workspace_members : "workspace_id"
+pg_users ||--o{ pg_workspace_members : "user_id"
+pg_client_profiles ||--o{ pg_workspace_members : "client_profile_id"
+pg_users ||--o{ pg_workspace_members : "added_by"
+pg_workspaces ||--o{ pg_workspace_invitations : "workspace_id"
+pg_users ||--o{ pg_workspace_invitations : "invited_by"
+pg_agencies ||--o{ pg_workspace_templates : "agency_id"
+pg_workspaces ||--o{ pg_workspace_templates : "source_workspace_id"
+pg_users ||--o{ pg_workspace_templates : "created_by"
+pg_agencies ||--o{ pg_media_packages : "agency_id"
+pg_workspaces ||--o{ pg_media_packages : "custom_workspace_id"
+pg_media_packages ||--o{ pg_media_packages : "source_template_id"
+pg_users ||--o{ pg_media_packages : "created_by"
+pg_workspaces ||--o{ pg_workspace_media_packages : "workspace_id"
+pg_media_packages ||--o{ pg_workspace_media_packages : "package_id"
+pg_workspace_media_packages ||--o{ pg_package_negotiation_events : "workspace_media_package_id"
+pg_workspace_media_packages ||--o{ pg_media_campaigns : "workspace_media_package_id"
+pg_media_campaigns ||--o{ pg_content_request_completion_jobs : "campaign_id"
+pg_workspaces ||--o{ pg_content_request_completion_jobs : "workspace_id"
+pg_media_campaigns ||--o{ pg_campaign_versions : "campaign_id"
+pg_users ||--o{ pg_campaign_versions : "created_by"
+pg_media_campaigns ||--o{ pg_campaign_review_events : "campaign_id"
+pg_users ||--o{ pg_campaign_review_events : "actor_id"
+pg_media_campaigns ||--o{ pg_campaign_deployments : "campaign_id"
+pg_users ||--o{ pg_campaign_deployments : "requested_by"
+pg_workspaces ||--o{ pg_tasks : "workspace_id"
+pg_users ||--o{ pg_tasks : "created_by"
+pg_users ||--o{ pg_task_content_operations : "edited_by"
+pg_agencies ||--o{ pg_third_party_collaborators : "agency_id"
+pg_users ||--o{ pg_third_party_collaborators : "created_by"
+pg_media_campaigns ||--o{ pg_campaign_collaborators : "media_campaign_id"
+pg_third_party_collaborators ||--o{ pg_campaign_collaborators : "collaborator_id"
+pg_users ||--o{ pg_campaign_collaborators : "updated_by"
+pg_workspaces ||--o{ pg_workspace_hashtags : "workspace_id"
+pg_users ||--o{ pg_workspace_hashtags : "added_by"
+pg_media_campaigns ||--o{ pg_workspace_hashtags : "campaign_id"
+pg_users ||--o{ pg_workspace_hashtags : "deleted_by"
+pg_users ||--o{ pg_user_subscriptions : "user_id"
+pg_subscription_plans ||--o{ pg_user_subscriptions : "plan_id"
+pg_users ||--o{ pg_transactions : "user_id"
+pg_agencies ||--o{ pg_audit_logs : "agency_id"
+pg_workspaces ||--o{ pg_mail_attachments : "workspace_id"
+pg_users ||--o{ pg_mail_attachments : "uploaded_by"
+pg_workspaces ||--o{ pg_mail_batches : "workspace_id"
+pg_users ||--o{ pg_mail_batches : "sent_by"
+pg_agencies ||--o{ pg_mail_batches : "agency_id"
+pg_mail_batches ||--o{ pg_mail_deliveries : "batch_id"
+pg_workspaces ||--o{ pg_mail_suppressions : "workspace_id"
+pg_agencies ||--o{ pg_mail_suppressions : "agency_id"
+pg_users ||--o{ pg_user_strikes : "user_id"
+pg_users ||--o{ pg_user_strikes : "created_by"
+pg_user_strikes ||--o{ pg_user_strikes : "converted_to_id"
+pg_users ||--o{ pg_user_strikes : "removed_by"
+pg_users ||--o{ pg_sanction_reviews : "user_id"
+pg_users ||--o{ pg_sanction_reviews : "resolved_by"
+pg_users ||--o{ pg_admin_account_operations : "user_id"
+pg_admin_notifications ||--o{ pg_admin_email_outbox : "notification_id"
+pg_users ||--o{ pg_admin_notifications : "created_by"
+pg_users ||--o{ pg_admin_report_exports : "created_by"
+pg_users ||--o{ pg_content_moderation_reviews : "author_id"
+pg_users ||--o{ pg_content_moderation_reviews : "reviewed_by"
+pg_users ||--o{ pg_user_notifications : "user_id"
+pg_admin_notifications ||--o{ pg_user_notifications : "notification_id"
+pg_users ||--o{ pg_account_activation_tokens : "user_id"
+pg_users ||--o{ pg_account_activation_tokens : "created_by"
+pg_users ||--o{ pg_subscription_plan_changes : "user_id"
+pg_subscription_plans ||--o{ pg_subscription_plan_changes : "plan_id"
+pg_users ||--o{ pg_subscription_plan_changes : "requested_by"
+pg_workspaces ||--o{ pg_ai_caption_generations : "workspace_id"
+pg_users ||--o{ pg_ai_caption_generations : "user_id"
+pg_workspaces ||--o{ pg_ai_video_jobs : "workspace_id"
+pg_users ||--o{ pg_ai_video_jobs : "user_id"
+pg_ai_credit_reservations ||--o{ pg_ai_video_jobs : "reservation_id"
+pg_agencies ||--o{ pg_agency_subscriptions : "agency_id"
+pg_billing_plan_versions ||--o{ pg_agency_subscriptions : "plan_version_id"
+pg_agencies ||--o{ pg_billing_orders : "agency_id"
+pg_users ||--o{ pg_billing_orders : "payer_user_id"
+pg_billing_plan_versions ||--o{ pg_billing_orders : "plan_version_id"
+pg_billing_orders ||--o{ pg_billing_payment_attempts : "agency_id"
+pg_billing_orders ||--o{ pg_billing_payment_attempts : "order_id"
+pg_billing_payment_attempts ||--o{ pg_billing_payments : "agency_id"
+pg_billing_payment_attempts ||--o{ pg_billing_payments : "attempt_id"
+pg_billing_orders ||--o{ pg_billing_payment_events : "order_id"
+pg_billing_orders ||--o{ pg_billing_order_fulfillments : "agency_id"
+pg_billing_orders ||--o{ pg_billing_order_fulfillments : "order_id"
+pg_billing_plan_versions ||--o{ pg_agency_subscription_periods : "plan_version_id"
+pg_agency_subscriptions ||--o{ pg_agency_subscription_periods : "agency_id"
+pg_agency_subscriptions ||--o{ pg_agency_subscription_periods : "subscription_id"
+pg_billing_orders ||--o{ pg_agency_subscription_periods : "agency_id"
+pg_billing_orders ||--o{ pg_agency_subscription_periods : "order_id"
+pg_agencies ||--o{ pg_agency_credit_wallets : "agency_id"
+pg_agency_credit_wallets ||--o{ pg_credit_grants : "agency_id"
+pg_users ||--o{ pg_credit_grants : "trial_owner_id"
+pg_billing_orders ||--o{ pg_credit_grants : "agency_id"
+pg_billing_orders ||--o{ pg_credit_grants : "order_id"
+pg_agency_subscription_periods ||--o{ pg_credit_grants : "agency_id"
+pg_agency_subscription_periods ||--o{ pg_credit_grants : "period_id"
+pg_users ||--o{ pg_workspace_credit_limits : "updated_by"
+pg_workspaces ||--o{ pg_workspace_credit_limits : "agency_id"
+pg_workspaces ||--o{ pg_workspace_credit_limits : "workspace_id"
+pg_agencies ||--o{ pg_credit_usage_periods : "agency_id"
+pg_agency_subscription_periods ||--o{ pg_credit_usage_periods : "agency_id"
+pg_agency_subscription_periods ||--o{ pg_credit_usage_periods : "subscription_period_id"
+pg_workspaces ||--o{ pg_workspace_credit_usage : "agency_id"
+pg_workspaces ||--o{ pg_workspace_credit_usage : "workspace_id"
+pg_credit_usage_periods ||--o{ pg_workspace_credit_usage : "agency_id"
+pg_credit_usage_periods ||--o{ pg_workspace_credit_usage : "period_id"
+pg_users ||--o{ pg_ai_credit_reservations : "actor_id"
+pg_workspaces ||--o{ pg_ai_credit_reservations : "agency_id"
+pg_workspaces ||--o{ pg_ai_credit_reservations : "workspace_id"
+pg_credit_usage_periods ||--o{ pg_ai_credit_reservations : "agency_id"
+pg_credit_usage_periods ||--o{ pg_ai_credit_reservations : "period_id"
+pg_ai_credit_operation_prices ||--o{ pg_ai_credit_reservations : "request_key"
+pg_ai_credit_operation_prices ||--o{ pg_ai_credit_reservations : "payload_hash"
+pg_ai_credit_operation_prices ||--o{ pg_ai_credit_reservations : "price_id"
+pg_ai_credit_reservations ||--o{ pg_credit_reservation_allocations : "agency_id"
+pg_ai_credit_reservations ||--o{ pg_credit_reservation_allocations : "reservation_id"
+pg_credit_grants ||--o{ pg_credit_reservation_allocations : "agency_id"
+pg_credit_grants ||--o{ pg_credit_reservation_allocations : "grant_id"
+pg_agencies ||--o{ pg_credit_operations : "agency_id"
+pg_users ||--o{ pg_credit_operations : "actor_id"
+pg_ai_credit_reservations ||--o{ pg_credit_operations : "agency_id"
+pg_ai_credit_reservations ||--o{ pg_credit_operations : "reservation_id"
+pg_credit_operations ||--o{ pg_credit_operations : "agency_id"
+pg_credit_operations ||--o{ pg_credit_operations : "reversal_of"
+pg_credit_operations ||--o{ pg_credit_entries : "agency_id"
+pg_credit_operations ||--o{ pg_credit_entries : "operation_id"
+pg_credit_grants ||--o{ pg_credit_entries : "agency_id"
+pg_credit_grants ||--o{ pg_credit_entries : "grant_id"
+pg_agencies ||--o{ pg_billing_outbox_events : "agency_id"
+pg_agencies ||--o{ pg_billing_audit_events : "agency_id"
+pg_users ||--o{ pg_billing_audit_events : "actor_id"
+pg_agencies ||--o{ pg_subscription_operational_issues : "agency_id"
+pg_billing_orders ||--o{ pg_subscription_operational_issues : "order_id"
+pg_billing_orders ||--o{ pg_subscription_provider_checks : "order_id"
+pg_users ||--o{ pg_ai_credit_operation_prices : "created_by"
+pg_agencies ||--o{ pg_agency_storage_usage : "agency_id"
+pg_agencies ||--o{ pg_agency_storage_reservations : "agency_id"
+pg_workspaces ||--o{ pg_agency_storage_reservations : "workspace_id"
+pg_users ||--o{ pg_agency_storage_reservations : "actor_id"
+pg_users ||--o{ pg_agency_storage_reservations : "owner_user_id"
+pg_agencies ||--o{ pg_storage_usage_entries : "agency_id"
+pg_workspaces ||--o{ pg_storage_usage_entries : "workspace_id"
+pg_agency_storage_reservations ||--o{ pg_storage_usage_entries : "reservation_id"
+pg_users ||--o{ pg_storage_usage_entries : "owner_user_id"
+pg_agencies ||--o{ pg_material_quota_releases : "agency_id"
+pg_workspaces ||--o{ pg_material_quota_releases : "workspace_id"
+pg_agencies ||--o{ pg_agency_drive_connections : "agency_id"
+pg_users ||--o{ pg_agency_drive_connections : "connected_by"
+pg_workspaces ||--o{ pg_workspace_drive_folders : "workspace_id"
+pg_agency_drive_connections ||--o{ pg_workspace_drive_folders : "agency_id"
+pg_agency_drive_connections ||--o{ pg_repository_drive_objects : "agency_id"
+pg_agencies ||--o{ pg_repository_drive_states : "agency_id"
+pg_workspaces ||--o{ pg_repository_drive_states : "workspace_id"
+pg_users ||--o{ pg_repository_drive_states : "actor_id"
+pg_agencies ||--o{ pg_repository_drive_generations : "agency_id"
+pg_agencies ||--o{ pg_repository_drive_operations : "agency_id"
+pg_agencies ||--o{ pg_storage_addon_subscriptions : "agency_id"
+pg_users ||--o{ pg_storage_addon_subscriptions : "owner_user_id"
+pg_storage_addon_plans ||--o{ pg_storage_addon_subscriptions : "plan_code"
+pg_billing_orders ||--o{ pg_storage_addon_subscriptions : "order_id"
+pg_users ||--o{ pg_client_vault_storage_usage : "user_id"
+pg_users ||--o{ pg_client_vault_quota_releases : "owner_user_id"
+pg_agencies ||--o{ pg_repository_vault_migration_receipts : "agency_id"
+pg_users ||--o{ pg_repository_vault_migration_receipts : "owner_user_id"
+pg_workspaces ||--o{ pg_product_video_productions : "workspace_id"
+pg_users ||--o{ pg_product_video_productions : "owner_id"
+pg_agencies ||--o{ pg_product_video_productions : "agency_id"
+pg_product_video_productions ||--o{ pg_product_video_plans : "production_id"
+pg_product_video_productions ||--o{ pg_product_video_quotes : "production_id"
+pg_ai_credit_operation_prices ||--o{ pg_product_video_quotes : "price_id"
+pg_product_video_plans ||--o{ pg_product_video_quotes : "production_id"
+pg_product_video_plans ||--o{ pg_product_video_quotes : "revision"
+pg_product_video_productions ||--o{ pg_product_video_attempts : "production_id"
+pg_ai_credit_reservations ||--o{ pg_product_video_attempts : "reservation_id"
+pg_product_video_plans ||--o{ pg_product_video_attempts : "production_id"
+pg_product_video_plans ||--o{ pg_product_video_attempts : "revision"
+pg_workspaces ||--o{ pg_product_video_requests : "workspace_id"
+pg_users ||--o{ pg_product_video_requests : "owner_id"
+pg_product_video_productions ||--o{ pg_product_video_requests : "production_id"
+pg_product_video_quotes ||--o{ pg_product_video_requests : "quote_id"
+pg_agencies ||--o{ pg_newsletter_usage : "agency_id"
+pg_billing_plan_versions ||--o{ pg_billing_plan_cycle_prices : "plan_version_id"
+pg_billing_plan_versions ||--o{ pg_billing_plan_change_log : "plan_version_id"
+pg_users ||--o{ pg_billing_plan_change_log : "actor_user_id"
+pg_workspaces ||--o{ pg_workspace_post_templates : "workspace_id"
+pg_users ||--o{ pg_workspace_post_templates : "created_by"
+pg_users ||--o{ pg_academy_user_progress : "user_id"
+pg_academy_lessons ||--o{ pg_academy_user_progress : "lesson_key"
+pg_users ||--o{ pg_academy_watch_sessions : "user_id"
+pg_academy_lessons ||--o{ pg_academy_watch_sessions : "lesson_key"
 
-entity "video_project_assets" as video_project_assets <<MongoDB>> {
-  * _id : string <<PK>>
-  --
-  * projectId : string
-  * assetId : string
-  * state : string
-}
+' ── Logical Intra-Mongo & Cross-DB Soft References ──
+mg_tasks ..o{ mg_task_approvals : "taskId"
+mg_tasks ..o{ mg_task_comments : "taskId"
+mg_tasks ..o{ mg_task_comment_uploads : "taskId"
+mg_tasks ..o{ mg_task_notification_outbox : "taskId"
+mg_tasks ..o{ mg_task_sections : "taskId"
+mg_tasks ..o{ mg_task_section_versions : "taskId"
+mg_tasks ..o{ mg_task_section_events : "taskId"
+mg_tasks ..o{ mg_content_requests : "generatedTaskId"
+mg_tasks ..o{ mg_surveys : "taskId"
+mg_surveys ..o{ mg_survey_responses : "surveyId"
+mg_tasks ..o{ mg_event_plans : "taskId"
+mg_tasks ..o{ mg_press_recommendations : "taskId"
+mg_tasks ..o{ mg_workspace_moodboard_items : "taskId"
+mg_tasks ..o{ mg_posts : "task_id"
+mg_posts ..o{ mg_post_versions : "post_id"
+mg_posts ..o{ mg_publish_logs : "post_id"
+mg_chat_channels ..o{ mg_chat_channel_reads : "channelId"
+mg_chat_channels ..o{ mg_chat_messages : "channelId"
+mg_chat_channels ..o{ mg_chat_calls : "channelId"
+mg_chat_channels ..o{ mg_chat_scheduled_messages : "channelId"
+mg_chat_channels ..o{ mg_chat_attachments : "channelId"
+mg_material_folders ..o{ mg_materials : "folder_id"
+mg_materials ..o{ mg_material_versions : "material_id"
+mg_materials ..o{ mg_material_references : "material_id"
+mg_materials ..o{ mg_material_audit_outbox : "material_id"
+mg_video_projects ..o{ mg_video_project_assets : "projectId"
+mg_video_projects ..o{ mg_video_project_upload_sessions : "projectId"
+mg_video_projects ..o{ mg_video_auto_edits : "projectId"
+mg_monitoring_servers ..o{ mg_monitoring_collectors : "serverId"
+mg_monitoring_collectors ..o{ mg_monitoring_health_targets : "collectorId"
+pg_workspaces ..o{ mg_tasks : "workspaceId"
+pg_media_campaigns ..o{ mg_tasks : "campaignId"
+pg_workspaces ..o{ mg_content_requests : "workspaceId"
+pg_workspaces ..o{ mg_workspace_moodboard_items : "workspaceId"
+pg_media_campaigns ..o{ mg_workspace_moodboard_items : "campaignId"
+pg_workspaces ..o{ mg_social_accounts : "workspace_id"
+pg_workspaces ..o{ mg_posts : "workspace_id"
+pg_workspaces ..o{ mg_chat_channels : "workspaceId"
+pg_workspaces ..o{ mg_materials : "workspace_id"
+pg_client_profiles ..o{ mg_client_vault_shares : "client_profile_id"
+pg_workspaces ..o{ mg_watermark_presets : "workspace_id"
+pg_workspaces ..o{ mg_video_projects : "workspaceId"
+pg_academy_lessons ..o{ mg_editorial_entries : "entryId"
+pg_workspaces ..o{ mg_mail_templates : "workspaceId"
+pg_workspaces ..o{ mg_mail_recipient_groups : "workspaceId"
+pg_workspaces ..o{ mg_knowledge_documents : "workspace_id"
+mg_mail_templates ..o{ pg_mail_batches : "template_id"
+mg_video_projects ..o{ pg_product_video_productions : "project_id"
+mg_posts ..o{ pg_content_moderation_reviews : "post_id"
+pg_tasks ||--o{ pg_task_content_operations : "task_id"
+pg_tasks ||--o{ pg_task_content_snapshots : "task_id"
+pg_users ||--o{ pg_engagement_reminders : "recipient_id"
+pg_users ||--o{ pg_audit_logs : "user_id"
 
-entity "video_project_upload_sessions" as video_upload_sessions <<MongoDB>> {
-  * _id : string <<PK>>
-  --
-  * projectId : string
-  * assetId : string
-  * state : string
-}
-
-entity "video_auto_edits" as video_auto_edits <<MongoDB>> {
-  * _id : string <<PK>>
-  --
-  * projectId : string
-  * workspaceId : string
-  * state : string
-}
-
-entity "watermark_presets" as watermark_presets <<MongoDB>> {
-  * _id : string <<PK>>
-  --
-  * workspace_id : string
-  client_profile_id : string
-  * name : string
-}
-
-agencies ||--o{ newsletter_usage
-workspaces ||--o{ pv_prod
-users ||--o{ pv_prod
-agencies ||--o{ pv_prod
-pv_prod ||--o{ pv_plans
-pv_prod ||--o{ pv_quotes
-pv_prod ||--o{ pv_attempts
-pv_prod ||--o{ pv_requests
-pv_quotes ||--o{ pv_requests
-tasks ||--o{ task_sections
-tasks ||--o{ task_section_versions
-tasks ||--o{ task_section_events
-video_projects ||--o{ video_project_assets
-video_projects ||--o{ video_upload_sessions
-video_projects ||--o{ video_auto_edits
-
-note as N1
-  Total synced schema:
-  - PostgreSQL: 97 tables (database/init/init-postgres-v2.sql)
-  - MongoDB: 52 collections (database/init/init-mongo.js)
-  MongoDB collections use SOFT REFERENCE to PostgreSQL
-  (no physical FK constraint, joined at application layer).
-  See docs/database/schema-v2/erd-entity-descriptions.md.
+note as N_SUMMARY
+  BrandHub Synchronized Polyglot Persistence (2026-12-01):
+  - PostgreSQL 17: 101 tables (36 JPA @Entity + 65 SQL/JDBC)
+  - MongoDB 7.0: 59 collections (33 @Document + 26 MongoTemplate/Motor/Schema)
+  - Total: 160 authoritative entities
+  See docs/database/schema/erd-entity-descriptions.md
 end note
 
 @enduml

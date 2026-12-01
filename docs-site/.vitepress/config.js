@@ -223,8 +223,20 @@ export default {
       { text: 'Master Plan', link: '/plan/brandhub-master-plan' },
       { text: 'Sprints', link: '/plan/sprint-plan-v2-overview' },
       { text: 'AI Iterations', link: '/plan/iterations/README' },
-      { text: 'Dashboard', link: '/dashboard' }
+      { text: 'Dashboard', link: '/dashboard' },
+      {
+        text: 'BrandHub App',
+        items: [
+          { text: 'Phần mềm Quản lý Agency', link: 'https://brandhub.id.vn' },
+          { text: 'Blog Quản trị & AI Content', link: 'https://brandhub.id.vn/blog' },
+          { text: 'Học viện Video 60FPS', link: 'https://brandhub.id.vn/academy' }
+        ]
+      }
     ],
+    footer: {
+      message: 'Tài liệu kỹ thuật chính thức của <a href="https://brandhub.id.vn" target="_blank" rel="noopener">Phần mềm Quản lý Agency & Đăng bài Đa kênh BrandHub</a> · <a href="https://brandhub.id.vn/blog" target="_blank" rel="noopener">Blog Cẩm nang Marketing</a> · <a href="https://brandhub.id.vn/academy" target="_blank" rel="noopener">Học viện Video</a>',
+      copyright: 'BrandHub Ecosystem Documentation'
+    },
     sidebar: [
       {
         items: []
