@@ -2,7 +2,7 @@
 // For a fresh local MongoDB volume only (docker-entrypoint-initdb.d/init-mongo.js).
 // Do NOT run this file against existing MongoDB Atlas data. Apply the ordered
 // scripts in database/migrations/mongodb/ instead; see ../migrations/README.md.
-// Synchronized through 2026-11-24.
+// Synchronized through 2026-12-01 (59 collections: business-service, ai-service, publisher-service).
 // Task workflow foundation is schema only; application implementation/legacy review are separate.
 
 db = db.getSiblingDB('brandhub');
@@ -89,14 +89,17 @@ db.createCollection('social_accounts', {
       bsonType: 'object',
       required: ['workspace_id', 'platform', 'account_name', 'account_id', 'encrypted_token', 'encrypted_iv', 'token_expires_at', 'token_status', 'is_active', 'created_at', 'updated_at'],
       properties: {
-        workspace_id:   { bsonType: 'string' },
-        platform:       { enum: ['FACEBOOK', 'INSTAGRAM', 'TIKTOK', 'THREADS'] },
-        account_name:   { bsonType: 'string' },
-        account_id:     { bsonType: 'string' },
-        encrypted_token:{ bsonType: 'string' },
-        encrypted_iv:   { bsonType: 'string' },
-        token_status:   { enum: ['ACTIVE', 'EXPIRING_SOON', 'EXPIRED', 'REVOKED'] },
-        is_active:      { bsonType: 'bool' },
+        workspace_id:            { bsonType: 'string' },
+        client_id:               { bsonType: ['string', 'null'] },
+        platform:                { enum: ['FACEBOOK', 'INSTAGRAM', 'TIKTOK', 'THREADS'] },
+        account_name:            { bsonType: 'string' },
+        account_id:              { bsonType: 'string' },
+        avatar_url:              { bsonType: ['string', 'null'] },
+        encrypted_token:         { bsonType: 'string' },
+        encrypted_refresh_token: { bsonType: ['string', 'null'] },
+        encrypted_iv:            { bsonType: 'string' },
+        token_status:            { enum: ['ACTIVE', 'EXPIRING_SOON', 'EXPIRED', 'REVOKED', 'DISCONNECTED'] },
+        is_active:               { bsonType: 'bool' },
       },
     },
   },
@@ -110,14 +113,20 @@ db.createCollection('posts', {
       bsonType: 'object',
       required: ['workspace_id', 'created_by', 'content_text', 'platform', 'status', 'ai_generated', 'created_at', 'updated_at'],
       properties: {
-        workspace_id:  { bsonType: 'string' },
-        task_id:       { bsonType: ['string', 'null'], minLength: 1 },
-        created_by:    { bsonType: 'string' },
-        content_text:  { bsonType: 'string' },
-        platform:      { enum: ['FACEBOOK', 'INSTAGRAM', 'TIKTOK', 'THREADS'] },
-        status:        { enum: ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'SCHEDULED', 'IN_PROGRESS', 'PUBLISHING', 'PUBLISHED', 'FAILED', 'CANCELLED'] },
-        scheduled_at:  { bsonType: ['date', 'null'] },
-        ai_generated:  { bsonType: 'bool' },
+        workspace_id:        { bsonType: 'string' },
+        task_id:             { bsonType: ['string', 'null'], minLength: 1 },
+        created_by:          { bsonType: 'string' },
+        content_text:        { bsonType: 'string' },
+        target_platforms:    { bsonType: 'array', items: { enum: ['FACEBOOK', 'INSTAGRAM', 'TIKTOK', 'THREADS'] } },
+        platform_captions:   { bsonType: ['object', 'null'] },
+        platform_placements: { bsonType: ['object', 'null'] },
+        platform:            { enum: ['FACEBOOK', 'INSTAGRAM', 'TIKTOK', 'THREADS'] },
+        placement:           { bsonType: ['string', 'null'] },
+        status:              { enum: ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'SCHEDULED', 'IN_PROGRESS', 'PUBLISHING', 'PUBLISHED', 'FAILED', 'CANCELLED'] },
+        scheduled_at:        { bsonType: ['date', 'null'] },
+        ai_generated:        { bsonType: 'bool' },
+        content_version:     { bsonType: ['long', 'int'], minimum: 1 },
+        platform_data:       { bsonType: ['object', 'null'] },
       },
     },
   },
@@ -229,10 +238,15 @@ const taskWorkflowFoundation = (() => {
       visibility: { enum: ['OUTPUT', 'INTERNAL'] },
       status: { enum: ['DRAFT', 'SUBMITTED', 'INTERNAL_APPROVED', 'CLIENT_APPROVED', 'RETURNED'] },
       revision: { bsonType: ['long', 'int'], minimum: 0 },
+      versionCount: { bsonType: ['int', 'long'], minimum: 0 },
+      submittedRevision: { bsonType: ['long', 'int', 'null'], minimum: 0 },
+      submittedVersionNo: { bsonType: ['int', 'long', 'null'], minimum: 1 },
+      approvedPressReleaseVersions: { bsonType: ['array', 'null'], items: { bsonType: ['int', 'long'] } },
+      clientRevisionRequested: { bsonType: ['bool', 'null'] },
       content: { bsonType: ['object', 'null'] },
       returnNote: { bsonType: ['string', 'null'], maxLength: 2000 }, returnedBy: nullableString,
       lastEditorRole: nullableString, clientPendingSince: nullableDate, clientReminderSentAt: nullableDate,
-      updatedAt: date,
+      updatedBy: nullableString, updatedAt: date,
     }), indexes: [
       index('uq_task_sections_task_key', { taskId: 1, sectionKey: 1 }, { unique: true }),
       index('idx_task_sections_workspace_status', { workspaceId: 1, status: 1 }),
@@ -247,12 +261,15 @@ const taskWorkflowFoundation = (() => {
     }), indexes: [
       index('uq_task_section_versions_no', { taskId: 1, sectionKey: 1, versionNo: 1 }, { unique: true }),
     ] },
-    // Section audit log: submit/approve/return/reopen/restore (§16.12); never deleted.
+    // Section audit log: submit/resubmit/approve/return/reopen/restore (§16.12); never deleted.
     { name: 'task_section_events', validator: schema(['_id', 'workspaceId', 'taskId', 'sectionKey',
       'action', 'actorId', 'at'], {
       _id: string, workspaceId: string, taskId: string, sectionKey: string,
-      action: { enum: ['SUBMIT', 'APPROVE', 'CLIENT_APPROVE', 'RETURN', 'CLIENT_RETURN', 'REOPEN', 'RESTORE'] },
-      actorId: string, note: { bsonType: ['string', 'null'], maxLength: 2000 }, at: date,
+      action: { enum: ['SUBMIT', 'RESUBMIT', 'APPROVE', 'CLIENT_APPROVE', 'RETURN', 'CLIENT_RETURN', 'REOPEN', 'RESTORE'] },
+      actorId: string, note: { bsonType: ['string', 'null'], maxLength: 2000 },
+      fromStatus: { bsonType: ['string', 'null'], enum: ['DRAFT', 'SUBMITTED', 'INTERNAL_APPROVED', 'CLIENT_APPROVED', 'RETURNED', null] },
+      toStatus: { bsonType: ['string', 'null'], enum: ['DRAFT', 'SUBMITTED', 'INTERNAL_APPROVED', 'CLIENT_APPROVED', 'RETURNED', null] },
+      at: date,
     }), indexes: [
       index('idx_task_section_events_timeline', { taskId: 1, at: 1 }),
     ] },
@@ -310,7 +327,21 @@ db.createCollection('tasks', {
         sourceType:             { bsonType: ['string', 'null'] },
         sourceRefId:            { bsonType: ['string', 'null'] },
         createdBy:              { bsonType: ['string', 'null'] },
+        priority:               { bsonType: ['string', 'null'] },
+        meetingUrl:             { bsonType: ['string', 'null'] },
+        meetingExpiresAt:       { bsonType: ['date', 'null'] },
         partnerIds:             { bsonType: ['array', 'null'], items: { bsonType: 'string' } },
+        creationApproval: {
+          bsonType: ['object', 'null'],
+          properties: {
+            state:       { enum: ['PENDING', 'APPROVED', 'REJECTED'] },
+            requestedBy: { bsonType: 'string' },
+            requestedAt: { bsonType: 'date' },
+            decidedBy:   { bsonType: ['string', 'null'] },
+            decidedAt:   { bsonType: ['date', 'null'] },
+            note:        { bsonType: ['string', 'null'], maxLength: 2000 },
+          },
+        },
         ...taskWorkflowFoundation.taskProperties,
         cancellation: {
           bsonType: 'object', required: ['actorId', 'at', 'reasonCode', 'previousStatus'],
@@ -451,6 +482,7 @@ db.createCollection('post_versions', {
       },
       agencyId:     { bsonType: ['string', 'null'], description: 'Addendum B: set cho AGENCY_INTERNAL/AGENCY_CLIENT' },
       layoutJson:   { bsonType: ['string', 'null'], description: 'Addendum B: danh sách block JSON, nguồn thật của nội dung' },
+      category:     { bsonType: ['string', 'null'], description: 'Danh mục mẫu email (INVITATION, CAMPAIGN_BROADCAST, TRANSACTIONAL_AUTO...)' },
       attachments:  {
         bsonType: 'array',
         maxItems: 3,
@@ -1223,6 +1255,34 @@ db.createCollection('seed_runs');
   db.watermark_presets.createIndex({ workspace_id: 1, created_at: -1 }, { name: 'idx_watermark_presets_workspace_created' });
   db.watermark_presets.createIndex({ workspace_id: 1, client_profile_id: 1, created_at: -1 }, { name: 'idx_watermark_presets_workspace_client_created' });
   db.watermark_presets.createIndex({ workspace_id: 1, client_profile_id: 1, is_default: 1 }, { name: 'idx_watermark_presets_default' });
+
+  // 8. editorial_entries (EditorialEntry @Document — Academy courses/lessons & public SEO blog posts)
+  ensureCollection('editorial_entries');
+  db.editorial_entries.createIndex(
+    { kind: 1, publishedRoute: 1 },
+    { name: 'editorial_published_route', unique: true, partialFilterExpression: { publishedRoute: { $exists: true } } }
+  );
+  db.editorial_entries.createIndex({ publicSeo: 1, kind: 1 }, { name: 'idx_editorial_public_seo' });
+  db.editorial_entries.createIndex({ kind: 1, title: 1, entryId: 1 }, { name: 'idx_editorial_kind_title' });
+
+  // 9. workspace_moodboard_items (MoodboardItemDocument @Document — Reference Hub & Shared Moodboard)
+  ensureCollection('workspace_moodboard_items');
+  db.workspace_moodboard_items.createIndex({ workspaceId: 1, createdAt: -1 }, { name: 'idx_moodboard_ws_created' });
+  db.workspace_moodboard_items.createIndex({ workspaceId: 1, campaignId: 1, createdAt: -1 }, { name: 'idx_moodboard_ws_campaign' });
+  db.workspace_moodboard_items.createIndex({ workspaceId: 1, taskId: 1, createdAt: -1 }, { name: 'idx_moodboard_ws_task' });
+
+  // 10. AI Product Video & Server Video Edit execution/memory journals (brandhub-ai-service)
+  ensureCollection('product_video_executions');
+  db.product_video_executions.createIndex({ status: 1, lease_until: 1 }, { name: 'idx_product_video_exec_status_lease' });
+
+  ensureCollection('product_video_references');
+
+  ensureCollection('video_edit_executions');
+  db.video_edit_executions.createIndex({ status: 1, kind: -1, created_at: 1 }, { name: 'idx_video_edit_exec_claim' });
+
+  ensureCollection('video_edit_memory');
+  ensureCollection('video_edit_lessons');
+  db.video_edit_lessons.createIndex({ count: -1 }, { name: 'idx_video_edit_lessons_count' });
 })();
 
 print('BrandHub MongoDB initialized: collections and indexes created.');

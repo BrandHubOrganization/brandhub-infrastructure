@@ -58,3 +58,8 @@
 | **Stage 2 — Technical Plan** | [plan.md](./plan.md) | Touched repositories/classes, schema invariants, data flow, build order & risks |
 | **Stage 3 — Implementation Checklist** | `task.md` (this file) | Sequential backend, frontend, mobile, i18n, theme, and observability tasks |
 | **Stage 4 — Verification Matrix** | [test.md](./test.md) | 16-case Normal/Boundary/Abnormal/Security/i18n/Theme suite & CLI commands |
+
+### Newsletter delivery readiness
+
+- Add the authenticated readiness endpoint and serialize the real-send lifecycle.
+- Display permission, saved approvals, and prior batch status. Confirm selected groups and local delivery time before real delivery. Update both locale files and check keyboard, light, and dark presentation.

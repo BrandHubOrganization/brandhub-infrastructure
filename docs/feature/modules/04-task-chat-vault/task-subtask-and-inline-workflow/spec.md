@@ -75,3 +75,9 @@ Consolidate BrandHub's end-to-end Task authoring and execution UX: simplified 5-
 
 - **Definition of Done:** Production code verified across backend, AI/publisher workers, Web, and Mobile; `vi.json` + `en.json` parity verified; Light/Dark mode audited; all automated verification suites in [test.md](./test.md) passing.
 - **Out of Scope:** De-scoped SRS items (livestream features, subscription plan downgrades, PayOS/VNPay/Stripe gateways, Zalo OA publishing, or copyright/plagiarism scanning).
+
+### Newsletter delivery readiness
+
+- The audience section shows delivery permission, outstanding saved content/design approvals, and prior delivery status independently from audience editing. Newsletter content and design use the task's existing final approval rule, including internal approval when Client approval is unnecessary.
+- An active `EMAIL_SEND` assignee, task coordinator, or Manager can send when the task is active for delivery. A test goes to the caller. Real delivery requires explicit confirmation of selected group names and the local delivery time (or immediate delivery).
+- `GET /api/v1/workspaces/{workspaceId}/tasks/{taskId}/newsletter/readiness` uses existing authenticated workspace access and returns `canSend`, `contentApproved`, `designApproved`, `hasSubject`, `cancelled`, and optional `batchStatus`. The send endpoints revalidate delivery conditions. An existing non-cancelled batch prevents another real send.

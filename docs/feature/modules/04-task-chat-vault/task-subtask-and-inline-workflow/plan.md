@@ -52,3 +52,8 @@ Task export accepts explicit `format=pdf|docx|xlsx`. Omitted format retains the 
 ## 6. Engineering Risks & Mitigations
 
 - **Accidental Draft Loss on Tab Switch:** Dirty-state tracker compares normalized editor AST against last saved snapshot before prompting confirmation.
+
+### Newsletter delivery readiness
+
+- Share the Business Service eligibility and final-approval rules with the read-only readiness response. Serialize real send attempts per task through the SQL outbox transaction and retain section revision checks.
+- Query readiness from the Web audience section and refresh it after an attempt. Use the shared dialog for confirmation and send the selected local date and time as an ISO instant. Add labels to both `src/i18n/locales/{vi,en}/tasks.json` files and use theme-aware primitives.
