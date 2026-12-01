@@ -1,0 +1,5 @@
+# Verification
+Before change: loading the exact reported route renders a loading shell then clears the React root. Browser console reports Maximum update depth exceeded with forceStoreRerender -> publishNodes -> setNodes. After change: verify exact route stays mounted, prompt accepts keyboard text, add/remove image nodes, select/drag and reset, theme and mobile layout. No actual worker generation or uploaded personal media is needed. Run npm run ci.
+
+After change (2026-12-01): exact reported route renders all four node types and the bottom chat. Verified prompt keyboard entry, adding a second image and removing it, node drag, reset, Light/Dark toggle and 390x844 mobile layout. Restored original theme/viewport and reloaded to clear local test input; canvas remains mounted. No new browser errors after the fix. npm run ci exited 0: lint (331 warnings, zero errors), type-check and full production build including video-space and 144 prerendered routes passed. No real generation or saved user data was changed.
+Implementation: semantic image-id memoization, controlled node memoization, position/selection state identity preserved on unchanged measurement events.
