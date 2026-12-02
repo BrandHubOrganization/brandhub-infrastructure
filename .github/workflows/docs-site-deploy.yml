@@ -38,6 +38,7 @@ jobs:
           touch .vitepress/dist/.nojekyll
 
       - name: Deploy to GitHub Pages
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           folder: docs-site/.vitepress/dist

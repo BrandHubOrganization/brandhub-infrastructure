@@ -18,7 +18,9 @@ env:
   ECR_REPOSITORY: brandhub/db-backup
 
 jobs:
-  build:
+  test:
+    name: Test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     defaults:
       run:
@@ -34,6 +36,13 @@ jobs:
         run: |
           pip install -q -r requirements-dev.txt
           python -m pytest -q
+
+  build-and-push:
+    name: Build & Push Docker Image to ECR
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    steps:
+      - uses: actions/checkout@v4
 
       - uses: docker/setup-buildx-action@v3
 
