@@ -73,3 +73,11 @@ npx jest --runInBand
 - [x] Consolidates all historical PR sub-specs (`subtask-role-workspaces`, `task-creator-assignment`, `task-five-state-inline-edit`, `task-structure-simplification`, `task-unsaved-confirmation`, `task-write-start`, `workspace-task-real-data`) into one production-verified module specification.
 - [x] Strictly enforces the 6 canonical system roles (`Guest`, `Owner`, `Manager`, `Creator`, `Client`, `Admin`).
 - [x] Key-parallel `vi.json` + `en.json` localization and Light/Dark semantic token contrast verified across Web and Mobile.
+
+### Newsletter delivery readiness
+
+- A caller without send permission sees both actions unavailable, even when able to edit the audience.
+- Unapproved content and design are named independently. A Personal task without Client approval can send after internal approval.
+- A test sends only to the caller. Canceling real-send confirmation sends nothing. Confirming shows the selected groups and time and submits one request with an ISO instant for scheduled delivery.
+- A prior non-cancelled batch blocks real sends. Concurrent requests for the same Newsletter serialize until the first batch is committed.
+- Check the audience controls in English and Vietnamese, with keyboard focus and both themes.

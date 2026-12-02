@@ -1,0 +1,2 @@
+# Task Workspace audit fixes
+The Web task workspaces in Agency and Personal must preserve the latest edits at save, submit, export and self-approval. The sidebar must keep a distinct return link to the open task within its Workspace. References must target the active editable section. Previews must state their scope, represent structured content and distinguish budgets from expenses. Newsletter sending must expose its prerequisites and ask for confirmation before sending to real recipients. Existing role checks remain authoritative.
