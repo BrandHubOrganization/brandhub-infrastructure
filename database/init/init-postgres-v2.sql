@@ -740,6 +740,9 @@ CREATE TABLE IF NOT EXISTS campaign_deployments (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     completed_at TIMESTAMPTZ
 );
+ALTER TABLE campaign_deployments
+    ADD COLUMN IF NOT EXISTS excluded_subtask_ids JSONB NOT NULL DEFAULT '[]'::jsonb;
+
 CREATE INDEX IF NOT EXISTS idx_campaign_deployments_status_created
     ON campaign_deployments(status, created_at);
 
