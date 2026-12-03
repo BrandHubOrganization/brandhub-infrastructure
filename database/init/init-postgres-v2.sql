@@ -14,7 +14,7 @@
 --   - client_profiles / media_packages / tasks+task_approvals: per schema baseline.
 --   - workspace_member_permissions: DROPPED, not recreated (YAGNI — canonical fixed roles suffice).
 --   - No data migration from V1 — fresh bootstrap only.
---   - workspace_member_role: OWNER removed (Agency-level only), now MANAGER/CREATOR/CLIENT.
+--   - workspace_member_role: OWNER is used for the account that owns its Personal workspace.
 --     An Owner participating in a workspace holds MANAGER or CREATOR like any other internal member.
 --   - agency_members: explicit role column (OWNER/MEMBER/CLIENT) instead of deriving solely from agencies.owner_id.
 --   - workspace_members: at most 1 active MANAGER per workspace (no co-manage), enforced via partial unique index.
@@ -76,7 +76,7 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
 DO $$ BEGIN
-    CREATE TYPE workspace_member_role AS ENUM ('MANAGER', 'CREATOR', 'CLIENT');
+    CREATE TYPE workspace_member_role AS ENUM ('MANAGER', 'CREATOR', 'CLIENT', 'OWNER');
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
