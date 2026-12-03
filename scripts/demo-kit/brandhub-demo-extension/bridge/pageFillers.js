@@ -1582,69 +1582,71 @@
       return { ok: true, label: "Đã điền Công việc mới" };
     }
 
-    // 12. B3 — SUBTASK DESCRIPTION & CRITERIA (2 ProseMirror Editors on /tasks)
+    // 12. SUBTASK DESCRIPTION & CRITERIA
     if (presetId === "B4_SUBTASK_NOTE") {
-      const getSubtaskPms = () =>
-        Array.from(document.querySelectorAll("[id^='subtask-description-'] .ProseMirror, [id^='subtask-criteria-'] .ProseMirror")).filter(
-          (el, idx, arr) => isVisible(el) && arr.indexOf(el) === idx
-        );
-
-      let pms = getSubtaskPms();
-      if (pms.length < 2) {
-        await waitForSelector(
-          "[id^='subtask-description-'] .ProseMirror, button[title*='Viết content'], button[title*='Biên tập'], main button",
-          6000
-        );
-        pms = getSubtaskPms();
+      const subtaskName = "Viết content";
+      const taskId = cfg.ids?.task_id;
+      const panelSelector = "[data-task-scroll='detail']";
+      const url = new URL(window.location.href);
+      const openTask = url.searchParams.get("task");
+      if (taskId && openTask && openTask !== taskId) {
+        return { ok: false, error: "Hãy mở bài Tuần 3 trước khi điền Subtask Viết content." };
       }
-      if (pms.length < 2) {
-        if (!document.querySelector("button[title*='Viết content'], button[title*='Biên tập'], button[title*='Nghiên cứu']")) {
-          const taskRow = Array.from(document.querySelectorAll("main *")).find(
-            (el) => el.childElementCount === 0 && isVisible(el) && /\[Tuần 3 - Bài trọng điểm\]|Điểm nhấn Chuỗi Workshop THPT/.test(el.innerText || "")
-          );
-          if (taskRow) {
-            taskRow.scrollIntoView({ block: "center" });
-            taskRow.click();
-          }
-          await waitForSelector("button[title*='Viết content'], button[title*='Biên tập'], button[title*='Nghiên cứu']", 5000);
+      if (taskId && !openTask && /\/tasks\/?$/.test(url.pathname)) {
+        url.searchParams.set("task", taskId);
+        url.searchParams.delete("subtask");
+        history.pushState({ ...history.state }, "", url);
+        window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+      }
+
+      const panel = await waitForSelector(panelSelector, 8000);
+      if (!panel) {
+        return { ok: false, error: "Chưa tìm thấy chi tiết bài Tuần 3." };
+      }
+
+      const findForm = () => Array.from(panel.querySelectorAll("form")).find(
+        (form) => isVisible(form) && form.querySelector("input")?.value.trim() === subtaskName
+      );
+      const selector = "button[title='Viết content']";
+      if (!findForm()) {
+        const button = await waitForSelector(selector, 6500, panel);
+        if (!button) {
+          return { ok: false, error: "Chưa tìm thấy Subtask Viết content trong bài Tuần 3." };
         }
-        const subBtn = Array.from(document.querySelectorAll("button[title], [role='dialog'] button")).find((b) => {
-          if (!isVisible(b)) return false;
-          const t = ((b.getAttribute("title") || "") + " " + (b.innerText || "")).trim();
-          return /Viết content|Biên tập|Nghiên cứu/i.test(t);
-        });
-        if (subBtn) {
-          subBtn.scrollIntoView({ block: "center" });
-          subBtn.click();
-          const waitPm = Date.now() + 4000;
-          while (Date.now() < waitPm && getSubtaskPms().length < 2) {
-            await sleep(140);
-          }
-          pms = getSubtaskPms();
-        }
+        button.scrollIntoView({ block: "center" });
+        button.click();
+      }
+
+      const findEditors = () => {
+        const form = findForm();
+        const description = form?.querySelector("[id^='subtask-description-'] .ProseMirror");
+        const criteria = form?.querySelector("[id^='subtask-criteria-'] .ProseMirror");
+        return [description, criteria].every((editor) => isVisible(editor) && editor.isContentEditable)
+          ? { description, criteria }
+          : null;
+      };
+      const deadline = Date.now() + 8000;
+      let editors = findEditors();
+      while (!editors && Date.now() < deadline) {
+        await sleep(140);
+        editors = findEditors();
+      }
+      if (!editors) {
+        return { ok: false, error: "Chưa mở đủ hai ô Mô tả và Tiêu chí trong Subtask Viết content." };
       }
 
       const descTxt = texts.subtask_desc || texts.subtask_note || "";
       const critTxt = texts.subtask_criteria || texts.subtask_note || "";
-      if (pms.length >= 1) {
-        await writeRichText(pms[0], plainToParagraphHtml(descTxt), descTxt, typewriter);
-        if (pms[1]) {
-          await sleep(80);
-          await writeRichText(pms[1], plainToParagraphHtml(critTxt), critTxt, typewriter);
-          return { ok: true, label: "Đã điền 2 ô Subtask" };
-        }
-        return { ok: true, label: "Đã điền Mô tả Subtask" };
+      const descriptionFilled = await writeRichText(editors.description, plainToParagraphHtml(descTxt), descTxt, typewriter);
+      const stillOpen = findEditors();
+      if (!descriptionFilled || stillOpen?.criteria !== editors.criteria) {
+        return { ok: false, error: "Subtask Viết content đã thay đổi trong lúc điền. Hãy mở lại hai ô." };
       }
-
-      const areas = Array.from(document.querySelectorAll("[role='dialog'] textarea, main textarea")).filter(isVisible);
-      if (areas[0]) {
-        await setReactValue(areas[0], descTxt, typewriter);
-        if (areas[1]) await setReactValue(areas[1], critTxt, typewriter);
-        return { ok: true, label: "Đã điền Subtask" };
-      }
-      return { ok: false, error: "Hãy mở công việc và bấm vào Subtask (cần vai trò Manager để sửa)." };
+      const criteriaFilled = await writeRichText(editors.criteria, plainToParagraphHtml(critTxt), critTxt, typewriter);
+      return criteriaFilled
+        ? { ok: true, label: "Đã điền 2 ô Subtask" }
+        : { ok: false, error: "Chưa điền xong Tiêu chí của Subtask Viết content." };
     }
-
     // 13. AD-HOC: SURVEY EDITOR (/tasks/:id/survey)
     if (presetId === "AD_HOC_SURVEY") {
       await waitForSelector("[data-tour='surveyEditor.surveyHeader'] input, main input, main textarea", 6000);
