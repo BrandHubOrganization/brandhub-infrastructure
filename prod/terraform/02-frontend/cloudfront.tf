@@ -25,11 +25,33 @@ resource "aws_cloudfront_function" "public_routes" {
   code    = file("${path.module}/functions/brandhub-public-routes.js")
 }
 
+# Enforce HTTPS Strict-Transport-Security (HSTS) on all HTML & static assets
+resource "aws_cloudfront_response_headers_policy" "web_hsts" {
+  name    = "brandhub-web-hsts"
+  comment = "Strict-Transport-Security header for brandhub.id.vn"
+
+  security_headers_config {
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = true
+      override                   = true
+    }
+  }
+}
+
 # Feeds/sitemaps stay crawlable but must not show up as search results
 # (Google had indexed /sitemap.xml as a page).
 resource "aws_cloudfront_response_headers_policy" "noindex_files" {
   name    = "brandhub-noindex-files"
-  comment = "X-Robots-Tag noindex for sitemap, rss and llms files"
+  comment = "X-Robots-Tag noindex + HSTS for sitemap, rss and llms files"
+
+  security_headers_config {
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = true
+      override                   = true
+    }
+  }
 
   custom_headers_config {
     items {
@@ -57,12 +79,13 @@ resource "aws_cloudfront_distribution" "web" {
   }
 
   default_cache_behavior {
-    target_origin_id       = local.s3_origin_id
-    viewer_protocol_policy = "redirect-to-https"
-    allowed_methods        = ["GET", "HEAD"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
-    cache_policy_id        = local.managed_caching_optimized_policy_id
+    target_origin_id           = local.s3_origin_id
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = local.managed_caching_optimized_policy_id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.web_hsts.id
 
     function_association {
       event_type   = "viewer-request"
