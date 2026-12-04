@@ -402,6 +402,15 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   border-color: var(--border-strong);
 }
 
+.demo-link {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.demo-link .qa-label {
+  white-space: normal;
+}
+
 .qa-label {
   font-size: 12px;
   font-weight: 500;
