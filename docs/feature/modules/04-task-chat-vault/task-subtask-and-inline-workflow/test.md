@@ -81,3 +81,17 @@ npx jest --runInBand
 - A test sends only to the caller. Canceling real-send confirmation sends nothing. Confirming shows the selected groups and time and submits one request with an ISO instant for scheduled delivery.
 - A prior non-cancelled batch blocks real sends. Concurrent requests for the same Newsletter serialize until the first batch is committed.
 - Check the audience controls in English and Vietnamese, with keyboard focus and both themes.
+
+
+## Client approval Kanban layout — 2026-12-04
+
+Verify static track count is three for Client and four otherwise, each minmax(280px,1fr), no implicit column sizing. At wide width columns consume available width equally; below minimum total width only board container scrolls. Existing decision/permission tests must pass. No browser verification authorized; do not claim production UI fixed until deployed.
+
+Verification 2026-12-04: 45 approval/filter/drag/UI regressions passed across five Vitest files. Updated the obsolete implicit-column source assertion to the explicit track contract. TypeScript app check and affected-component ESLint passed. The npm launcher lacks npm-prefix.js, so tools were invoked through D:/node.exe and the installed node_modules CLIs. No computer use, browser rendering, production API mutation or deployment; viewport/theme/locale visual checks remain unverified. No labels, permissions, lane mappings or motion behavior changed.
+
+
+### Client fit-to-width clarification — 2026-12-04
+
+Client desktop grid must use three fluid tracks, mobile one stacked track; Manager retains explicit minimum-width tracks and horizontal scrolling. Existing extra lanes remain rendered. Re-run the five approval/filter/drag regression files. Visual verification remains unperformed per user preference.
+
+Clarification verification: 45/45 related Vitest tests passed; affected-file ESLint and TypeScript app check passed. Client now has a fluid three-column desktop grid and stacked mobile lanes; Manager retains min-width horizontal tracks. No browser/computer use, commit, push or deploy.

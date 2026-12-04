@@ -81,3 +81,13 @@ Consolidate BrandHub's end-to-end Task authoring and execution UX: simplified 5-
 - The audience section shows delivery permission, outstanding saved content/design approvals, and prior delivery status independently from audience editing. Newsletter content and design use the task's existing final approval rule, including internal approval when Client approval is unnecessary.
 - An active `EMAIL_SEND` assignee, task coordinator, or Manager can send when the task is active for delivery. A test goes to the caller. Real delivery requires explicit confirmation of selected group names and the local delivery time (or immediate delivery).
 - `GET /api/v1/workspaces/{workspaceId}/tasks/{taskId}/newsletter/readiness` uses existing authenticated workspace access and returns `canSend`, `contentApproved`, `designApproved`, `hasSubject`, `cancelled`, and optional `batchStatus`. The send endpoints revalidate delivery conditions. An existing non-cancelled batch prevents another real send.
+
+
+## Client approval Kanban layout — 2026-12-04
+
+Fix Client approval-board columns becoming narrow with unused horizontal space. Keep all existing lanes, query/filter behavior, review permissions and drag physics. Client has three equally sized columns; other roles four. Narrow screens scroll the board horizontally with readable minimum column width. Existing theme and localized labels retained, no new strings.
+
+
+### Client fit-to-width clarification — 2026-12-04
+
+User clarification: Client uses three fluid equal-width columns fitting the available desktop width, with no 280px minimum per column. On mobile stack lanes vertically. Manager/other roles retain the minimum-width horizontal board. Preserve any extra existing lanes by wrapping in the Client grid rather than hiding them. No role, filter, review or drag changes.
