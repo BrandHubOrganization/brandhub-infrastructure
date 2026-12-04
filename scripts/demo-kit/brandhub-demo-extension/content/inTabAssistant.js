@@ -1,12 +1,22 @@
 /**
- * FPTU Campaign Content Kit — Minimalist In-Tab Quick-Fill Pill (ISOLATED World · v1.1.1)
+ * FPTU Campaign Content Kit — Minimalist In-Tab Quick-Fill Pill (ISOLATED World · v1.5.5)
  * Multi-browser (Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, Firefox 128+) with self-healing
  * MAIN-world bridge injection, double-click safety lock, and 0ms SPA route transitions.
  */
 (function () {
   "use strict";
 
-  if (window.__BH_INTAB_ASSISTANT_MOUNTED__) return;
+  const KIT_VERSION = "1.5.5";
+  if (window.__BH_INTAB_VERSION__ === KIT_VERSION && document.getElementById("bh-content-kit-host")) return;
+  if (typeof window.__BH_INTAB_CLEANUP__ === "function") {
+    try {
+      window.__BH_INTAB_CLEANUP__();
+    } catch (_) {}
+  }
+  document.querySelectorAll("#bh-content-kit-host").forEach(function (el) {
+    el.remove();
+  });
+  window.__BH_INTAB_VERSION__ = KIT_VERSION;
   window.__BH_INTAB_ASSISTANT_MOUNTED__ = true;
 
   const extApi = typeof browser !== "undefined" ? browser : chrome;
@@ -23,6 +33,7 @@
   let tabPillExpanded = true;
   let isRunningPreset = false;
   let lastRouteKey = "";
+  let liveIsVideoDom = false;
   let statusState = { actionId: "", ok: true, text: "" };
   let statusTimer = null;
   let dragOffset = null;
@@ -32,14 +43,15 @@
   let reqSeq = 0;
   const pendingReqs = new Map();
 
-  window.addEventListener("__bh_kit_res__", function (ev) {
+  function onBridgeRes(ev) {
     const detail = (ev && ev.detail) || {};
     const cb = pendingReqs.get(detail.reqId);
     if (cb) {
       pendingReqs.delete(detail.reqId);
       cb(detail.result || { ok: false, error: "Empty response" });
     }
-  });
+  }
+  window.addEventListener("__bh_kit_res__", onBridgeRes);
 
   function rawBridgeDispatch(cmd, extra, timeoutMs) {
     return new Promise(function (resolve) {
@@ -65,21 +77,24 @@
   async function ensureMainBridge() {
     if (bridgeVerified) return true;
     const ping = await rawBridgeDispatch("PING", {}, 250);
-    if (ping && ping.ok) {
+    if (ping && ping.ok && ping.version === KIT_VERSION) {
       bridgeVerified = true;
       return true;
     }
     if (!bridgeInjectPromise) {
       bridgeInjectPromise = new Promise(function (resolve) {
         try {
-          const existing = document.querySelector("script[data-bh-kit-bridge='1']");
+          document.querySelectorAll("script[data-bh-kit-bridge]").forEach(function (oldScript) {
+            if (oldScript.dataset.bhKitBridge !== KIT_VERSION) oldScript.remove();
+          });
+          const existing = document.querySelector("script[data-bh-kit-bridge='" + KIT_VERSION + "']");
           if (existing) {
             setTimeout(() => resolve(true), 120);
             return;
           }
           const s = document.createElement("script");
-          s.src = extApi.runtime.getURL("bridge/pageFillers.js");
-          s.dataset.bhKitBridge = "1";
+          s.src = extApi.runtime.getURL("bridge/pageFillers.js") + "?v=" + KIT_VERSION;
+          s.dataset.bhKitBridge = KIT_VERSION;
           s.onload = function () {
             bridgeVerified = true;
             resolve(true);
@@ -102,14 +117,37 @@
     return rawBridgeDispatch(cmd, extra, 35000);
   }
 
+  function detectVideoDomInTab() {
+    const stepWrap = document.querySelector("[data-tour='postEditor.steps']");
+    if (stepWrap) {
+      const tabs = stepWrap.querySelectorAll("[role='tab']");
+      if (tabs.length === 5) return true;
+      if (tabs.length === 4) return false;
+    }
+    if (
+      document.querySelector(
+        "section[aria-labelledby='section-VIDEO.SCRIPT'], section[aria-labelledby='section-SHORT_VIDEO.SCRIPT'], section[aria-labelledby='section-VIDEO.SHOOT'], section[aria-labelledby='section-VIDEO.EDIT'], section[aria-labelledby='section-VIDEO.CAPTION'], #solo-video-publish-title, [data-testid='task-video-unified-card']"
+      )
+    ) {
+      return true;
+    }
+    return liveIsVideoDom;
+  }
+
   async function syncLiveIdsFromPage() {
     const res = await callMainBridge("CAPTURE_IDS");
-    if (res && res.ok && res.ids && Object.keys(res.ids).length > 0) {
-      const merged = Object.assign({}, settings.customIds || {}, res.ids);
-      const changed = Object.keys(res.ids).some((k) => (settings.customIds || {})[k] !== res.ids[k]);
-      if (changed) {
-        settings.customIds = merged;
-        saveSettings();
+    if (res && res.ok) {
+      if (typeof res.isVideoDom === "boolean" && res.isVideoDom !== liveIsVideoDom) {
+        liveIsVideoDom = res.isVideoDom;
+        render();
+      }
+      if (res.ids && Object.keys(res.ids).length > 0) {
+        const merged = Object.assign({}, settings.customIds || {}, res.ids);
+        const changed = Object.keys(res.ids).some((k) => (settings.customIds || {})[k] !== res.ids[k]);
+        if (changed) {
+          settings.customIds = merged;
+          saveSettings();
+        }
       }
     }
     return res;
@@ -168,6 +206,7 @@
   const host = document.createElement("div");
   host.id = "bh-content-kit-host";
   host.setAttribute("data-bh-kit", "1");
+  host.setAttribute("data-version", KIT_VERSION);
   try {
     if (extApi.runtime && extApi.runtime.id) {
       host.setAttribute("data-ext-id", extApi.runtime.id);
@@ -517,11 +556,15 @@
   }
 
   function getContext() {
+    const isVideoDom = /\/workspaces\/[^/]+\/editor/.test(window.location.pathname || "")
+      ? detectVideoDomInTab()
+      : false;
     return PRESETS.matchScreenContext(
       window.location.pathname,
       window.location.search,
       roleKey === currentRoleKey() ? detectedRole : null,
-      settings.customIds
+      settings.customIds,
+      { isVideoDom: isVideoDom }
     );
   }
 
@@ -591,7 +634,7 @@
 
     if (isLogin) {
       actionsHtml = '<div class="login-hint">Đăng nhập bằng tài khoản đã được phân cho hồ sơ này.</div>';
-    } else {
+    } else if (hasActions) {
       actionsHtml = ctx.actions
         .map(function (act, idx) {
           const isThis = statusState.actionId === act.id;
@@ -605,9 +648,11 @@
           `;
         })
         .join("");
+    } else if (!ctx.role) {
+      actionsHtml = "<div class='login-hint'>Đang đồng bộ vai trò...</div>";
+    } else {
+      actionsHtml = "<div class='login-hint'>Không có nút điền mẫu cho vai trò trên màn hình này.</div>";
     }
-
-    if (!hasActions) actionsHtml = "<div class='login-hint'>Không có nút điền mẫu cho vai trò trên màn hình này.</div>";
 
     const matchedBtn = ctx.actions.some(function (a) {
       return a.id === statusState.actionId;
@@ -707,42 +752,39 @@
   }
 
   // Reliable keyboard shortcuts across all browsers & profiles
-  window.addEventListener(
-    "keydown",
-    function (e) {
-      if (!e.altKey) return;
-      const code = e.code || "";
+  function onKeydownShortcut(e) {
+    if (!e.altKey) return;
+    const code = e.code || "";
 
-      if (e.shiftKey && code === "KeyH") {
+    if (e.shiftKey && code === "KeyH") {
+      e.preventDefault();
+      settings.showInTabPill = !settings.showInTabPill;
+      if (settings.showInTabPill) tabPillExpanded = true;
+      saveSettings();
+      render();
+      return;
+    }
+
+    if (e.shiftKey && code === "KeyF") {
+      const first = getContext().actions[0];
+      if (first) {
         e.preventDefault();
-        settings.showInTabPill = !settings.showInTabPill;
-        if (settings.showInTabPill) tabPillExpanded = true;
-        saveSettings();
-        render();
-        return;
+        triggerPreset(first.id);
       }
+      return;
+    }
 
-      if (e.shiftKey && code === "KeyF") {
-        const first = getContext().actions[0];
-        if (first) {
-          e.preventDefault();
-          triggerPreset(first.id);
-        }
-        return;
+    const digitMatch = code.match(/^Digit([1-5])$/);
+    if (digitMatch) {
+      const idx = parseInt(digitMatch[1], 10) - 1;
+      const ctx = getContext();
+      if (ctx.actions && ctx.actions[idx]) {
+        e.preventDefault();
+        triggerPreset(ctx.actions[idx].id);
       }
-
-      const digitMatch = code.match(/^Digit([1-5])$/);
-      if (digitMatch) {
-        const idx = parseInt(digitMatch[1], 10) - 1;
-        const ctx = getContext();
-        if (ctx.actions && ctx.actions[idx]) {
-          e.preventDefault();
-          triggerPreset(ctx.actions[idx].id);
-        }
-      }
-    },
-    true
-  );
+    }
+  }
+  window.addEventListener("keydown", onKeydownShortcut, true);
 
   // Listen to Popup messages
   try {
@@ -854,24 +896,34 @@
   function checkRouteChange() {
     void refreshRole();
     if (checkAutoReopenFlag()) return;
-    const key = window.location.pathname + window.location.search;
+    const curVideoDom = /\/workspaces\/[^/]+\/editor/.test(window.location.pathname || "")
+      ? detectVideoDomInTab()
+      : false;
+    const key = window.location.pathname + window.location.search + "|v=" + (curVideoDom ? "1" : "0");
     if (key !== lastRouteKey) {
+      const routeOnlyChanged = lastRouteKey.split("|v=")[0] !== window.location.pathname + window.location.search;
       lastRouteKey = key;
-      statusState = { actionId: "", ok: true, text: "" };
+      liveIsVideoDom = curVideoDom;
+      if (routeOnlyChanged) {
+        statusState = { actionId: "", ok: true, text: "" };
+      }
       syncLiveIdsFromPage();
       render();
     }
   }
 
-  window.addEventListener("__bh_kit_route__", checkRouteChange);
-  window.addEventListener("storage", (event) => {
+  function onStorageChange(event) {
     if (event.key === "brandhub-auth") checkRouteChange();
-  });
-  window.addEventListener("popstate", checkRouteChange);
-  document.addEventListener("visibilitychange", function () {
+  }
+  function onVisibilityChange() {
     if (!document.hidden) checkRouteChange();
-  });
-  setInterval(function () {
+  }
+
+  window.addEventListener("__bh_kit_route__", checkRouteChange);
+  window.addEventListener("storage", onStorageChange);
+  window.addEventListener("popstate", checkRouteChange);
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  const pollIntervalId = setInterval(function () {
     if (!document.hidden) checkRouteChange();
   }, 1500);
 
@@ -879,6 +931,19 @@
     rootWrap.classList.toggle("dark", isPageDark());
   });
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
+  window.__BH_INTAB_CLEANUP__ = function () {
+    clearInterval(pollIntervalId);
+    clearTimeout(statusTimer);
+    themeObserver.disconnect();
+    window.removeEventListener("__bh_kit_res__", onBridgeRes);
+    window.removeEventListener("keydown", onKeydownShortcut, true);
+    window.removeEventListener("__bh_kit_route__", checkRouteChange);
+    window.removeEventListener("storage", onStorageChange);
+    window.removeEventListener("popstate", checkRouteChange);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    if (host && host.parentNode) host.parentNode.removeChild(host);
+  };
 
   try {
     extApi.storage.local.get(["bh_kit_settings"], function (res) {
