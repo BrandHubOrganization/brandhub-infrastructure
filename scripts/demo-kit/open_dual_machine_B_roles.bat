@@ -14,31 +14,82 @@ if not exist "%EXT_DIR%\manifest.json" (
     echo [LOI] Khong tim thay extension: "%EXT_DIR%"
     exit /b 1
 )
+call :findBrowser BRAVE "BraveSoftware\Brave-Browser\Application\brave.exe"
 call :findBrowser EDGE "Microsoft\Edge\Application\msedge.exe"
-if not defined EDGE (
-    echo [LOI] Can cai Edge de khoi chay May B.
+call :findBrowser CHROME "Google\Chrome\Application\chrome.exe"
+
+:: Uu tien ho so da dang nhap san tren o dia (B1_Creator_Brave & B2_Client_Chrome), fallback muot sang Chrome + Edge
+set "B1_EXE="
+set "B1_PROFILE="
+if exist "%PROFILE_ROOT%\B1_Creator_Brave" if defined BRAVE (
+    set "B1_EXE=%BRAVE%"
+    set "B1_PROFILE=%PROFILE_ROOT%\B1_Creator_Brave"
+)
+if not defined B1_EXE (
+    if defined CHROME (
+        set "B1_EXE=%CHROME%"
+        set "B1_PROFILE=%PROFILE_ROOT%\B1_Creator_Chrome"
+    ) else if defined BRAVE (
+        set "B1_EXE=%BRAVE%"
+        set "B1_PROFILE=%PROFILE_ROOT%\B1_Creator_Brave"
+    )
+)
+
+set "B2_EXE="
+set "B2_PROFILE="
+if exist "%PROFILE_ROOT%\B2_Client_Chrome" if defined CHROME (
+    set "B2_EXE=%CHROME%"
+    set "B2_PROFILE=%PROFILE_ROOT%\B2_Client_Chrome"
+)
+if not defined B2_EXE (
+    if defined EDGE (
+        set "B2_EXE=%EDGE%"
+        set "B2_PROFILE=%PROFILE_ROOT%\B2_Client_Edge"
+    ) else if defined CHROME (
+        set "B2_EXE=%CHROME%"
+        set "B2_PROFILE=%PROFILE_ROOT%\B2_Client_Chrome"
+    )
+)
+
+set "B3_EXE="
+set "B3_PRIVATE_FLAG=--incognito"
+if exist "%PROFILE_ROOT%\B2_Client_Chrome" if defined EDGE (
+    set "B3_EXE=%EDGE%"
+    set "B3_PRIVATE_FLAG=--inprivate"
+)
+if not defined B3_EXE (
+    if defined CHROME (
+        set "B3_EXE=%CHROME%"
+        set "B3_PRIVATE_FLAG=--incognito"
+    ) else if defined EDGE (
+        set "B3_EXE=%EDGE%"
+        set "B3_PRIVATE_FLAG=--inprivate"
+    )
+)
+
+if not defined B1_EXE (
+    echo [LOI] Can cai Brave hoac Chrome de khoi chay B1_Creator tren May B.
     exit /b 1
 )
-call :findBrowser CHROME "Google\Chrome\Application\chrome.exe"
-if not defined CHROME (
-    echo [LOI] Can cai Chrome de khoi chay May B.
+if not defined B2_EXE (
+    echo [LOI] Can cai Chrome hoac Edge de khoi chay B2_Client tren May B.
     exit /b 1
 )
 
 echo [MAY B - TV PHAI] %APP_URL%
-echo Thu muc nap Kit mot lan: "%EXT_DIR%"
+echo Thu muc nap Kit mot lan (v1.5.5): "%EXT_DIR%"
 if /i "%CHECK%"=="--check" (
-    echo B2_Client: "%EDGE%" --user-data-dir="%PROFILE_ROOT%\B2_Client_Edge"
-    echo B1_Creator: "%CHROME%" --user-data-dir="%PROFILE_ROOT%\B1_Creator_Chrome"
-    echo B3_Guest_Survey: "%CHROME%" --incognito "%APP_URL%/public/surveys/khao-sat-chon-nganh-fptu-2027"
+    echo B2_Client: "%B2_EXE%" --user-data-dir="%B2_PROFILE%"
+    echo B1_Creator: "%B1_EXE%" --user-data-dir="%B1_PROFILE%"
+    echo B3_Guest_Survey: "%B3_EXE%" %B3_PRIVATE_FLAG% "%APP_URL%/public/surveys/khao-sat-chon-nganh-fptu-2027"
     exit /b 0
 )
 
-start "" "%CHROME%" --incognito --no-first-run --no-default-browser-check --new-window "%APP_URL%/public/surveys/khao-sat-chon-nganh-fptu-2027"
+start "" "%B3_EXE%" %B3_PRIVATE_FLAG% --no-first-run --no-default-browser-check --new-window "%APP_URL%/public/surveys/khao-sat-chon-nganh-fptu-2027"
 if errorlevel 1 exit /b 1
-start "" "%EDGE%" --user-data-dir="%PROFILE_ROOT%\B2_Client_Edge" --no-first-run --no-default-browser-check --new-window "%APP_URL%/workspaces/%WS_ID%/task-approvals?task=%TASK_ID%" "%APP_URL%/workspaces/%WS_ID%/portal" "%APP_URL%/workspaces/%WS_ID%/library"
+start "" "%B2_EXE%" --user-data-dir="%B2_PROFILE%" --no-first-run --no-default-browser-check --new-window "%APP_URL%/workspaces/%WS_ID%/task-approvals?task=%TASK_ID%" "%APP_URL%/workspaces/%WS_ID%/portal" "%APP_URL%/workspaces/%WS_ID%/library"
 if errorlevel 1 exit /b 1
-start "" "%CHROME%" --user-data-dir="%PROFILE_ROOT%\B1_Creator_Chrome" --no-first-run --no-default-browser-check --new-window "%APP_URL%/workspaces/%PERSONAL_WS_ID%/editor?taskId=%SOLO_TASK_ID%&step=production" "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=brief" "%APP_URL%/workspaces/%WS_ID%/studio?media=image&taskId=%TASK_ID%" "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=production" "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=caption" "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=review" "%APP_URL%/workspaces/%WS_ID%/calendar"
+start "" "%B1_EXE%" --user-data-dir="%B1_PROFILE%" --no-first-run --no-default-browser-check --new-window "%APP_URL%/workspaces/%PERSONAL_WS_ID%/editor?taskId=%SOLO_TASK_ID%&step=production" "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=brief" "%APP_URL%/workspaces/%WS_ID%/studio?media=image&taskId=%TASK_ID%" "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=production" "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=caption" "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=review" "%APP_URL%/workspaces/%WS_ID%/calendar"
 if errorlevel 1 exit /b 1
 
 exit /b 0

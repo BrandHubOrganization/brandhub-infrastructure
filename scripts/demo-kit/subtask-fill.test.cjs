@@ -1,7 +1,102 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
-const { chromium } = require(process.env.BRANDHUB_PLAYWRIGHT || 'playwright');
+
+function loadPlaywright() {
+  const candidates = [
+    process.env.BRANDHUB_PLAYWRIGHT,
+    'playwright',
+    path.resolve(__dirname, '../../../brandhub-web/node_modules/playwright'),
+  ].filter(Boolean);
+  for (const modPath of candidates) {
+    try {
+      return require(modPath);
+    } catch (_) {}
+  }
+  throw new Error('Could not resolve playwright module.');
+}
+
+const { chromium } = loadPlaywright();
+const EXT_DIR = path.join(__dirname, 'brandhub-demo-extension');
+const PRESETS_PATH = path.join(EXT_DIR, 'shared/demoPresets.js');
+const BRIDGE_PATH = path.join(EXT_DIR, 'bridge/pageFillers.js');
+const INTAB_PATH = path.join(EXT_DIR, 'content/inTabAssistant.js');
+
+// Load demoPresets.js in Node globalThis for fast unit assertions
+require(PRESETS_PATH);
+const PRESETS = globalThis.__BH_DEMO_PRESETS__;
+
+test('manifest.json version is 1.5.5 and canonical presets match SE08 v1.5.5 rules', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.version, '1.5.5');
+  assert.equal(PRESETS.VERSION, '1.5.5');
+  assert.equal(PRESETS.TEXTS.partner_type, 'Báo chí');
+  assert.equal(PRESETS.DEFAULT_IDS.solo_task_id, '45b2b71d-9201-44f2-8dd4-9098aabf4bbb');
+  assert.equal(PRESETS.DEFAULT_IDS.personal_ws_id, '0fadf9bd-5a73-44f2-8dd4-9098aabf4bbb'.startsWith('0fadf9bd')
+    ? '0fadf9bd-5a73-4ec0-9729-efe5767f3684'
+    : '');
+});
+
+test('getEditorStepKey maps all 5 Video Editor steps and section/tool parameters accurately', () => {
+  const { getEditorStepKey } = PRESETS;
+  assert.equal(getEditorStepKey('?step=brief'), 'brief');
+  assert.equal(getEditorStepKey('?step=production'), 'production');
+  assert.equal(getEditorStepKey('?step=editing'), 'editing');
+  assert.equal(getEditorStepKey('?step=caption'), 'caption');
+  assert.equal(getEditorStepKey('?step=review'), 'review');
+
+  assert.equal(getEditorStepKey('?section=VIDEO.SCRIPT'), 'brief');
+  assert.equal(getEditorStepKey('?section=SHORT_VIDEO.SCRIPT'), 'brief');
+  assert.equal(getEditorStepKey('?section=VIDEO.SHOOT'), 'production');
+  assert.equal(getEditorStepKey('?section=POST.MEDIA'), 'production');
+  assert.equal(getEditorStepKey('?section=VIDEO.EDIT'), 'editing');
+  assert.equal(getEditorStepKey(new URLSearchParams('taskId=abc&tool=timeline')), 'editing');
+  assert.equal(getEditorStepKey('?section=VIDEO.CAPTION'), 'caption');
+  assert.equal(getEditorStepKey('?section=VIDEO.CHANNELS'), 'review');
+});
+
+test('matchScreenContext returns non-empty actions for all 5 authenticated roles + Personal Studio Owner across all Video & Post steps', () => {
+  const { matchScreenContext, DEFAULT_IDS } = PRESETS;
+  const ws = DEFAULT_IDS.workspace_id;
+  const ag = DEFAULT_IDS.agency_id;
+  const pws = DEFAULT_IDS.personal_ws_id;
+  const soloTask = DEFAULT_IDS.solo_task_id;
+  const vidTask = DEFAULT_IDS.video_task_id;
+  const imgTask = DEFAULT_IDS.task_id;
+
+  // 1. All 5 canonical authenticated roles on their primary demo screens
+  assert.ok(matchScreenContext(`/agency/${ag}/media-packages`, '', 'Owner').actions.length > 0);
+  assert.ok(matchScreenContext(`/agency/${ag}/collaborators`, '', 'Owner').actions.length > 0);
+  assert.ok(matchScreenContext(`/workspaces/${ws}/campaigns`, '', 'Manager').actions.length > 0);
+  assert.ok(matchScreenContext(`/workspaces/${ws}/tasks`, '', 'Manager').actions.some((a) => a.id === 'AD_HOC_QUICK_TASK'));
+  assert.ok(matchScreenContext(`/workspaces/${ws}/tasks`, '', 'Creator').actions.some((a) => a.id === 'B4_SUBTASK_NOTE'));
+  assert.ok(matchScreenContext(`/workspaces/${ws}/portal`, '', 'Client').actions.some((a) => a.id === 'B9_CLIENT_RETURN_MODAL'));
+  assert.ok(matchScreenContext(`/workspaces/${ws}/task-approvals`, `?task=${imgTask}`, 'Client').actions.some((a) => a.id === 'B9_CLIENT_RETURN_MODAL'));
+  assert.ok(matchScreenContext(`/workspaces/${ws}/task-approvals`, `?task=${imgTask}`, 'Manager').actions.some((a) => a.id === 'B7_MANAGER_UNLOCK_V2'));
+  assert.ok(matchScreenContext('/admin', '?view=revenue', 'Admin').actions.length > 0);
+  assert.ok(matchScreenContext('/admin', '?view=moderation', 'Admin').actions.length > 0);
+
+  // 2. Personal Studio Owner + Agency Manager + Creator across all 5 Video /editor steps
+  for (const role of ['Owner', 'Manager', 'Creator']) {
+    for (const step of ['brief', 'production', 'editing', 'caption', 'review']) {
+      const soloCtx = matchScreenContext(`/workspaces/${pws}/editor`, `?taskId=${soloTask}&step=${step}`, role);
+      assert.ok(soloCtx.actions.length > 0, `Expected non-empty video actions for ${role} on solo step=${step}`);
+
+      const vidCtx = matchScreenContext(`/workspaces/${ws}/editor`, `?taskId=${vidTask}&step=${step}`, role);
+      assert.ok(vidCtx.actions.length > 0, `Expected non-empty video actions for ${role} on SE08 video step=${step}`);
+
+      const domDetectedCtx = matchScreenContext(`/workspaces/${ws}/editor`, `?taskId=dynamic-uuid&step=${step}`, role, {}, { isVideoDom: true });
+      assert.ok(domDetectedCtx.actions.length > 0, `Expected non-empty video actions via isVideoDom for ${role} step=${step}`);
+    }
+
+    // 3. Owner, Manager, Creator on 4-step Image Post /editor
+    for (const step of ['brief', 'production', 'caption', 'review']) {
+      const postCtx = matchScreenContext(`/workspaces/${ws}/editor`, `?taskId=${imgTask}&step=${step}`, role);
+      assert.ok(postCtx.actions.length > 0, `Expected non-empty post actions for ${role} on post step=${step}`);
+    }
+  }
+});
 
 test('opens Viết content and waits for both fields before filling', async () => {
   const browser = await chromium.launch();
@@ -26,18 +121,368 @@ test('opens Viết content and waits for both fields before filling', async () =
           }, 750);
         });
       </script>`);
-    await page.addScriptTag({ path: path.join(__dirname, 'brandhub-demo-extension/bridge/pageFillers.js') });
+    await page.addScriptTag({ path: BRIDGE_PATH });
     const result = await page.evaluate(async () => {
       const result = await window.__BH_CONTENT_KIT__.executePreset('B4_SUBTASK_NOTE', {
         texts: { subtask_desc: 'Mô tả mẫu', subtask_criteria: 'Tiêu chí mẫu' },
       });
-      return { result, clicks: window.clicks, beforeCriteria: window.beforeCriteria,
-        fields: [...document.querySelectorAll('.ProseMirror')].map(field => field.textContent) };
+      return {
+        result,
+        clicks: window.clicks,
+        beforeCriteria: window.beforeCriteria,
+        fields: [...document.querySelectorAll('.ProseMirror')].map((field) => field.textContent),
+      };
     });
     assert.deepEqual(result.clicks, ['Viết content']);
     assert.equal(result.beforeCriteria, 'Original');
     assert.equal(result.result.ok, true);
     assert.deepEqual(result.fields, ['Mô tả mẫu', 'Tiêu chí mẫu']);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('ensureEditorStep handles both 5-tab Video Editor and 4-tab Image Post Editor, plus Solo self-approve', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`
+      <div data-tour="postEditor.steps">
+        <div role="tablist">
+          <button role="tab" aria-label="Ý tưởng & Kịch bản" aria-selected="true">1</button>
+          <button role="tab" aria-label="Quay & Tư liệu" aria-selected="false">2</button>
+          <button role="tab" aria-label="Dựng Video" aria-selected="false">3</button>
+          <button role="tab" aria-label="Caption & xem trước" aria-selected="false">4</button>
+          <button role="tab" aria-label="Duyệt & Đăng" aria-selected="false">5</button>
+        </div>
+      </div>
+      <button data-testid="editor-personal-self-approve-btn">Tự duyệt nhanh</button>
+      <script>
+        window.selectedTabLabel = 'Ý tưởng & Kịch bản';
+        window.selfApproved = 0;
+        document.querySelectorAll('[role="tab"]').forEach(tab => {
+          tab.onclick = () => {
+            document.querySelectorAll('[role="tab"]').forEach(t => t.setAttribute('aria-selected', 'false'));
+            tab.setAttribute('aria-selected', 'true');
+            window.selectedTabLabel = tab.getAttribute('aria-label');
+          };
+        });
+        document.querySelector('[data-testid="editor-personal-self-approve-btn"]').onclick = () => {
+          window.selfApproved++;
+        };
+      </script>
+    `);
+    await page.addScriptTag({ path: BRIDGE_PATH });
+
+    const fiveTabRes = await page.evaluate(async () => {
+      const kit = window.__BH_CONTENT_KIT__;
+      const isVid = kit.isVideoEditorDom();
+      await kit.ensureEditorStep('editing');
+      const afterEditing = window.selectedTabLabel;
+      await kit.ensureEditorStep('caption');
+      const afterCaption = window.selectedTabLabel;
+      const approveRes = await kit.executePreset('B8_INTERNAL_APPROVE', { texts: {} });
+      const afterReview = window.selectedTabLabel;
+      return { isVid, afterEditing, afterCaption, afterReview, approveRes, selfApproved: window.selfApproved };
+    });
+
+    assert.equal(fiveTabRes.isVid, true);
+    assert.equal(fiveTabRes.afterEditing, 'Dựng Video');
+    assert.equal(fiveTabRes.afterCaption, 'Caption & xem trước');
+    assert.equal(fiveTabRes.afterReview, 'Duyệt & Đăng');
+    assert.equal(fiveTabRes.approveRes.ok, true);
+    assert.equal(fiveTabRes.selfApproved, 1);
+
+    // Switch DOM to 4-tab Image Post Editor and verify caption->2, review->3
+    await page.evaluate(() => {
+      document.querySelector('[role="tablist"]').innerHTML = `
+        <button role="tab" aria-label="Brief & Nghiên cứu" aria-selected="true">1</button>
+        <button role="tab" aria-label="Hình ảnh & Tư liệu" aria-selected="false">2</button>
+        <button role="tab" aria-label="Caption & xem trước" aria-selected="false">3</button>
+        <button role="tab" aria-label="Duyệt & Đăng" aria-selected="false">4</button>
+      `;
+      document.querySelectorAll('[role="tab"]').forEach((tab) => {
+        tab.onclick = () => {
+          document.querySelectorAll('[role="tab"]').forEach((t) => t.setAttribute('aria-selected', 'false'));
+          tab.setAttribute('aria-selected', 'true');
+          window.selectedTabLabel = tab.getAttribute('aria-label');
+        };
+      });
+    });
+
+    const fourTabRes = await page.evaluate(async () => {
+      const kit = window.__BH_CONTENT_KIT__;
+      const isVid = kit.isVideoEditorDom();
+      await kit.ensureEditorStep('caption');
+      const afterCaption = window.selectedTabLabel;
+      await kit.ensureEditorStep('review');
+      const afterReview = window.selectedTabLabel;
+      return { isVid, afterCaption, afterReview };
+    });
+
+    assert.equal(fourTabRes.isVid, false);
+    assert.equal(fourTabRes.afterCaption, 'Caption & xem trước');
+    assert.equal(fourTabRes.afterReview, 'Duyệt & Đăng');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('pageFillers handles Studio dialog on /editor, POST.BRIEF chips, Survey contenteditable, Quick Task feeds, Portal return, and global getCurrentRole fallback', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext();
+    await context.route('**/api/v1/workspaces/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: { id: 'b47477c4-13ad-44ff-8c49-f73f1837461b', myRole: 'CREATOR', workspaceMode: 'AGENCY' } }),
+      });
+    });
+
+    const page = await context.newPage();
+    await page.goto('about:blank');
+
+    // Simulate an older v1.5.3 bridge first to verify v1.5.5 hot-reinitialization
+    await page.evaluate(() => {
+      window.__BH_KIT_BRIDGE_READY__ = true;
+      window.__BH_KIT_BRIDGE_VERSION__ = '1.5.3';
+    });
+    await page.addScriptTag({ path: BRIDGE_PATH });
+
+    const upgradedVersion = await page.evaluate(() => window.__BH_CONTENT_KIT__?.VERSION);
+    assert.equal(upgradedVersion, '1.5.5');
+
+    // 1. POST.BRIEF sources chip commit
+    await page.setContent(`
+      <section aria-labelledby="section-POST.BRIEF">
+        <fieldset>
+          <div class="ProseMirror" contenteditable="true"></div>
+          <details>
+            <summary>Nguồn tham khảo</summary>
+            <div>
+              <input placeholder="Thêm nguồn tham khảo rồi nhấn Enter..." value="" />
+              <button type="button" id="add-chip-btn">Thêm</button>
+              <div id="chips"></div>
+            </div>
+          </details>
+        </fieldset>
+      </section>
+      <script>
+        const inp = document.querySelector('input');
+        const commit = () => {
+          if (inp.value.trim()) {
+            const sp = document.createElement('span');
+            sp.textContent = inp.value.trim();
+            document.getElementById('chips').appendChild(sp);
+            inp.value = '';
+          }
+        };
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); });
+        document.getElementById('add-chip-btn').addEventListener('click', commit);
+      </script>
+    `);
+    await page.evaluate(() => { window.__BH_KIT_BRIDGE_VERSION__ = ''; });
+    await page.addScriptTag({ path: BRIDGE_PATH });
+
+    const briefRes = await page.evaluate(async (texts) => {
+      const r = await window.__BH_CONTENT_KIT__.executePreset('B6_BRIEF_SECTION', { texts });
+      return {
+        r,
+        chipText: document.querySelector('#chips span')?.textContent || '',
+      };
+    }, PRESETS.TEXTS);
+    assert.equal(briefRes.r.ok, true);
+    assert.equal(briefRes.chipText, 'https://tuyensinh.fpt.edu.vn');
+
+    // 2. Studio dialog opening from /editor + global studio-output-actions
+    await page.setContent(`
+      <section aria-labelledby="section-POST.MEDIA">
+        <fieldset>
+          <div data-tour="postEditor.aiStudio">
+            <button type="button" id="open-ai-img">Tạo ảnh bằng AI</button>
+          </div>
+          <div data-tour="postEditor.media"></div>
+          <button type="button">Nộp phần</button>
+        </fieldset>
+      </section>
+      <div id="portal-root"></div>
+      <script>
+        window.attachedCount = 0;
+        document.getElementById('open-ai-img').onclick = () => {
+          document.getElementById('portal-root').innerHTML = \`
+            <div role="dialog">
+              <button type="button">Cơ bản</button>
+              <button type="button" data-testid="studio-tab-ad-composer" aria-pressed="false">Ghép sản phẩm</button>
+              <button type="button">4:5 Feed</button>
+              <textarea data-testid="studio-qwen-prompt-input"></textarea>
+              <div data-testid="studio-output-actions">
+                <button type="button" id="attach-task-btn">Gắn Task</button>
+              </div>
+            </div>
+          \`;
+          document.getElementById('attach-task-btn').onclick = () => {
+            window.attachedCount++;
+            document.querySelector('[data-tour="postEditor.media"]').innerHTML = '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />';
+          };
+        };
+      </script>
+    `);
+    await page.evaluate(() => { window.__BH_KIT_BRIDGE_VERSION__ = ''; });
+    await page.addScriptTag({ path: BRIDGE_PATH });
+
+    const studioRes = await page.evaluate(async (texts) => {
+      const adRes = await window.__BH_CONTENT_KIT__.executePreset('STUDIO_AD_COMPOSER_FPTU', { texts });
+      const promptVal = document.querySelector('[data-testid="studio-qwen-prompt-input"]')?.value || '';
+      const subRes = await window.__BH_CONTENT_KIT__.executePreset('EDITOR_SUBMIT_MEDIA', { texts });
+      return { adRes, promptVal, subRes, attachedCount: window.attachedCount };
+    }, PRESETS.TEXTS);
+    assert.equal(studioRes.adRes.ok, true);
+    assert.ok(studioRes.promptVal.includes('4:5'));
+    assert.equal(studioRes.subRes.ok, true);
+    assert.equal(studioRes.attachedCount, 1);
+
+    // 3. Survey header input + SurveyFormattedInput contenteditable
+    await page.setContent(`
+      <header data-tour="surveyEditor.surveyHeader">
+        <input value="" />
+      </header>
+      <main>
+        <div contenteditable="true" id="ce-title">Old Title</div>
+        <div contenteditable="true" id="ce-intro">Old Intro</div>
+        <div contenteditable="true" id="ce-q1">Old Q1</div>
+        <div contenteditable="true" id="ce-q2">Old Q2</div>
+      </main>
+    `);
+    await page.evaluate(() => { window.__BH_KIT_BRIDGE_VERSION__ = ''; });
+    await page.addScriptTag({ path: BRIDGE_PATH });
+
+    const surveyRes = await page.evaluate(async (texts) => {
+      const r = await window.__BH_CONTENT_KIT__.executePreset('AD_HOC_SURVEY', { texts });
+      return {
+        r,
+        headerVal: document.querySelector('[data-tour="surveyEditor.surveyHeader"] input').value,
+        ceTitle: document.getElementById('ce-title').textContent,
+        ceIntro: document.getElementById('ce-intro').textContent,
+        ceQ1: document.getElementById('ce-q1').textContent,
+        ceQ2: document.getElementById('ce-q2').textContent,
+      };
+    }, PRESETS.TEXTS);
+    assert.equal(surveyRes.r.ok, true);
+    assert.equal(surveyRes.headerVal, PRESETS.TEXTS.survey_title);
+    assert.equal(surveyRes.ceTitle, PRESETS.TEXTS.survey_title);
+    assert.equal(surveyRes.ceIntro, PRESETS.TEXTS.survey_intro);
+    assert.equal(surveyRes.ceQ1, PRESETS.TEXTS.survey_q1);
+    assert.equal(surveyRes.ceQ2, PRESETS.TEXTS.survey_q2);
+
+    // 4. Quick Task Feed buttons & <button id="quick-task-due"> guard
+    await page.setContent(`
+      <main>
+        <div role="dialog">
+          <input id="quick-task-name" value="" />
+          <textarea id="quick-task-desc"></textarea>
+          <button type="button" id="quick-task-due">Chọn ngày</button>
+          <button type="button" aria-label="Facebook · Feed" aria-pressed="false">FB</button>
+          <button type="button" aria-label="Instagram · Feed" aria-pressed="false">IG</button>
+          <button type="button" aria-label="Threads · Feed" aria-pressed="false">TH</button>
+        </div>
+      </main>
+      <script>
+        window.dueInputEvents = 0;
+        document.getElementById('quick-task-due').addEventListener('input', () => { window.dueInputEvents++; });
+        document.querySelectorAll('button[aria-pressed]').forEach((b) => {
+          b.onclick = () => b.setAttribute('aria-pressed', 'true');
+        });
+      </script>
+    `);
+    await page.evaluate(() => { window.__BH_KIT_BRIDGE_VERSION__ = ''; });
+    await page.addScriptTag({ path: BRIDGE_PATH });
+
+    const quickRes = await page.evaluate(async (texts) => {
+      const r = await window.__BH_CONTENT_KIT__.executePreset('AD_HOC_QUICK_TASK', { texts });
+      return {
+        r,
+        dueInputEvents: window.dueInputEvents,
+        pressed: [...document.querySelectorAll('button[aria-pressed]')].map((b) => b.getAttribute('aria-pressed')),
+      };
+    }, PRESETS.TEXTS);
+    assert.equal(quickRes.r.ok, true);
+    assert.equal(quickRes.dueInputEvents, 0);
+    assert.deepEqual(quickRes.pressed, ['true', 'true', 'true']);
+
+    // 5. Client /portal B9_CLIENT_RETURN_MODAL + Global route getCurrentRole() fallback
+    await context.route('http://localhost:3000/**', async (route) => {
+      if (route.request().url().includes('/api/v1/')) return route.fallback();
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: `
+          <section data-section-key="POST.CAPTION">
+            <button type="button" id="ret-btn">Trả lại</button>
+          </section>
+          <div id="dlg-wrap"></div>
+          <script>
+            document.getElementById('ret-btn').onclick = () => {
+              document.getElementById('dlg-wrap').innerHTML = '<div data-slot="dialog-content"><textarea></textarea><button>Trả lại</button></div>';
+            };
+          </script>
+        `,
+      });
+    });
+    await page.goto('http://localhost:3000/ai-studio/ambassadors');
+
+    await page.evaluate(() => {
+      localStorage.setItem(
+        'brandhub-auth',
+        JSON.stringify({
+          state: { isAuthenticated: true, user: { id: 'u-creator-1' }, accessToken: 'tok-test', systemRole: 'USER' },
+        })
+      );
+      window.__BH_KIT_BRIDGE_VERSION__ = '';
+    });
+    await page.addScriptTag({ path: BRIDGE_PATH });
+
+    const globalRoleAndPortal = await page.evaluate(async (texts) => {
+      const role = await window.__BH_CONTENT_KIT__.getCurrentRole();
+      history.pushState({}, '', '/workspaces/b47477c4-13ad-44ff-8c49-f73f1837461b/portal');
+      const retRes = await window.__BH_CONTENT_KIT__.executePreset('B9_CLIENT_RETURN_MODAL', { texts });
+      const note = document.querySelector('[data-slot="dialog-content"] textarea')?.value || '';
+      return { role, retRes, note };
+    }, PRESETS.TEXTS);
+
+    assert.equal(globalRoleAndPortal.role, 'Creator');
+    assert.equal(globalRoleAndPortal.retRes.ok, true);
+    assert.equal(globalRoleAndPortal.note, PRESETS.TEXTS.client_reject_note);
+
+    // 6. Verify inTabAssistant displays "Đang đồng bộ vai trò..." while !ctx.role and hot-remounts on v1.5.5
+    await page.evaluate(() => {
+      window.chrome = {
+        runtime: { id: 'test-ext', getURL: (p) => p, onMessage: { addListener: () => {} } },
+        storage: { local: { get: (_, cb) => cb({}), set: () => {} }, onChanged: { addListener: () => {} } },
+      };
+      // Simulate stale v1.5.3 host first
+      const stale = document.createElement('div');
+      stale.id = 'bh-content-kit-host';
+      stale.setAttribute('data-version', '1.5.3');
+      document.body.appendChild(stale);
+      window.__BH_INTAB_ASSISTANT_MOUNTED__ = true;
+      window.__BH_INTAB_VERSION__ = '1.5.3';
+    });
+    await page.addScriptTag({ path: PRESETS_PATH });
+    await page.addScriptTag({ path: INTAB_PATH });
+
+    const inTabCheck = await page.evaluate(() => {
+      const host = document.getElementById('bh-content-kit-host');
+      return {
+        version: host?.getAttribute('data-version'),
+        shadowText: host?.shadowRoot?.textContent || '',
+      };
+    });
+    assert.equal(inTabCheck.version, '1.5.5');
+    assert.ok(
+      inTabCheck.shadowText.includes('Đang đồng bộ vai trò...') || inTabCheck.shadowText.includes('Điền góp ý trả Caption'),
+      `Unexpected shadow text: ${inTabCheck.shadowText}`
+    );
   } finally {
     await browser.close();
   }

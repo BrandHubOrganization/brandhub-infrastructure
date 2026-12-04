@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.5.0 · Multi-Browser)
+ * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.5.5 · Multi-Browser)
  * Includes:
  *   1. Màn hình: Context-aware 1-click quick-fill + Copy chips
  *   2. Demo và Q&A: Tìm và mở màn hình trình chiếu
@@ -9,6 +9,19 @@
   "use strict";
 
   const extApi = typeof browser !== "undefined" ? browser : chrome;
+  try {
+    const initParams = new URLSearchParams(window.location.search || "");
+    if (initParams.get("autoreload") === "1") {
+      setTimeout(function () {
+        try {
+          if (extApi && extApi.runtime && typeof extApi.runtime.reload === "function") {
+            extApi.runtime.reload();
+          }
+        } catch (_) {}
+      }, 80);
+      return;
+    }
+  } catch (_) {}
   const PRESETS = window.__BH_DEMO_PRESETS__;
   const HELPER_BASE = "http://127.0.0.1:3998";
 
@@ -17,6 +30,7 @@
   const stepBadge = document.getElementById("step-badge");
   const toggleInTab = document.getElementById("toggle-intab");
   const toggleTypewriter = document.getElementById("toggle-typewriter");
+  const btnReloadExt = document.getElementById("btn-reload-ext");
 
   let activeTabName = "current";
   let currentTabObj = null;
@@ -441,7 +455,7 @@
         .join("");
     } else {
       actionsBlock = `
-        <p class="card-sub">${ctx.stepBadge === "Login" ? "Đăng nhập bằng tài khoản đã được phân cho hồ sơ này." : ctx.role ? "Không có nút điền mẫu cho vai trò trên màn hình này." : "Đang xác nhận vai trò hoặc chưa có quyền vào màn hình này."}</p>
+        <p class="card-sub">${ctx.stepBadge === "Login" ? "Đăng nhập bằng tài khoản đã được phân cho hồ sơ này." : ctx.role ? "Không có nút điền mẫu cho vai trò trên màn hình này." : "Đang đồng bộ vai trò..."}</p>
       `;
     }
 
@@ -871,6 +885,34 @@
   toggleTypewriter.addEventListener("change", function () {
     saveSettings({ typewriter: toggleTypewriter.checked });
   });
+
+  if (btnReloadExt) {
+    btnReloadExt.addEventListener("click", function () {
+      btnReloadExt.disabled = true;
+      btnReloadExt.textContent = "Đang tải lại Extension & Tab (v1.5.5)...";
+      try {
+        extApi.runtime.sendMessage(
+          { type: "RELOAD_EXTENSION", reloadTabs: true, runtimeReload: true },
+          function (res) {
+            void extApi.runtime.lastError;
+            if (!res || !res.ok) {
+              reloadAllBrandHubTabs().finally(function () {
+                if (extApi.runtime && typeof extApi.runtime.reload === "function") {
+                  extApi.runtime.reload();
+                }
+              });
+            }
+          }
+        );
+      } catch (_) {
+        reloadAllBrandHubTabs().finally(function () {
+          if (extApi.runtime && typeof extApi.runtime.reload === "function") {
+            extApi.runtime.reload();
+          }
+        });
+      }
+    });
+  }
 
   extApi.storage.local.get(["bh_kit_settings"], function (stored) {
     if (stored && stored.bh_kit_settings) {
