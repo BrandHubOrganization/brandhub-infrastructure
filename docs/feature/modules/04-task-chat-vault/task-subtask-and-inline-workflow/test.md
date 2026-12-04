@@ -95,3 +95,10 @@ Verification 2026-12-04: 45 approval/filter/drag/UI regressions passed across fi
 Client desktop grid must use three fluid tracks, mobile one stacked track; Manager retains explicit minimum-width tracks and horizontal scrolling. Existing extra lanes remain rendered. Re-run the five approval/filter/drag regression files. Visual verification remains unperformed per user preference.
 
 Clarification verification: 45/45 related Vitest tests passed; affected-file ESLint and TypeScript app check passed. Client now has a fluid three-column desktop grid and stacked mobile lanes; Manager retains min-width horizontal tracks. No browser/computer use, commit, push or deploy.
+### Creator related task visibility — 2026-12-04
+
+Cover parent assignee, parent reviewer, live subtask assignee, live subtask reviewer override, cancelled-only participation, and unrelated tasks. Verify workspace/search/status/assignee conditions intersect the participant scope before pagination; count and content use identical predicates. Explicit `me` excludes reviewer-only tasks. Check local workspace `d562ff28-54fb-40fe-bc76-1c9a40381d5c` using both Creator accounts without changing assignments or review decisions.
+
+Validation: `WorkspaceTaskReaderTest` (31) and `SectionPolicyTest` (18), 49 passed, none skipped. The reader tests include a real MongoDB test using an isolated `task_visibility_test_*` database dropped in `finally`; the cases cover cancelled subtask element matching, workspace isolation, reviewer-only participation, explicit assignee filtering and paginated search.
+
+Local API verification after restarting Business: both `chontem123@gmail.com` and `winhtuan@gmail.com` receive HTTP 200 and two related task rows (social posts #1 and #3), compared with zero before the fix. The selected task's workflow and section reads return 200. No real assignments or approval decisions were changed. No computer-use, push or production operations.

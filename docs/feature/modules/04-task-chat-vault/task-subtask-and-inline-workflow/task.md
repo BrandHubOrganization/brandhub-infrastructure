@@ -75,3 +75,8 @@
 
 - [x] Separate fluid Client grid from Manager horizontal tracks.
 - [x] Re-run approval regressions, TypeScript and affected-file lint; no browser/production operations.
+### Creator related task visibility — 2026-12-04
+
+- [x] Implement parent/subtask assignee and reviewer visibility before pagination.
+- [x] Verify reviewer-only, cancelled subtask, unrelated/workspace isolation, search intersection and `me` semantics.
+- [x] Run targeted Business regressions and validate local APIs after loading the new code.

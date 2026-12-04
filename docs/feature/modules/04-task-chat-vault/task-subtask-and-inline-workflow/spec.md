@@ -91,3 +91,7 @@ Fix Client approval-board columns becoming narrow with unused horizontal space. 
 ### Client fit-to-width clarification — 2026-12-04
 
 User clarification: Client uses three fluid equal-width columns fitting the available desktop width, with no 280px minimum per column. On mobile stack lanes vertically. Manager/other roles retain the minimum-width horizontal board. Preserve any extra existing lanes by wrapping in the Client grid rather than hiding them. No role, filter, review or drag changes.
+
+### Creator related task visibility — 2026-12-04
+
+Creator task lists include a task when the caller is its assignee, supervisor/reviewer, or an assignee/reviewer override of a non-cancelled subtask. Unrelated tasks and other workspaces remain excluded. Apply this scope before counting/pagination and intersect it with all existing filters. The assignee filter (including `me`) matches parent or non-cancelled subtask assignments; reviewer-only participation does not match `me`. Existing mutation/section-review permissions remain authoritative. No UI or database schema changes.
