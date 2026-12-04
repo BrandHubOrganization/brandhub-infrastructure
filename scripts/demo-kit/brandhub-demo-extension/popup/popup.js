@@ -2,7 +2,7 @@
  * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.5.0 · Multi-Browser)
  * Includes:
  *   1. Màn hình: Context-aware 1-click quick-fill + Copy chips
- *   2. Q&A: Vietnamese Telex/VNI-safe instant search & deep-links
+ *   2. Demo và Q&A: Tìm và mở màn hình trình chiếu
  *   3. Dữ liệu (Admin): 1-Click Safe SE08 Reset & 6-Step Production-Safe Seed (via 127.0.0.1:3998)
  */
 (function () {
@@ -31,6 +31,7 @@
   };
   let feedback = { id: "", ok: true, text: "" };
   let qaQuery = "";
+  let demoQuery = "";
   let popupRunning = false;
 
   // Hybrid Data Engine: Direct HTTPS Admin API (:8080 / api.brandhub.id.vn) + Local DB Helper (:3998)
@@ -543,6 +544,38 @@
     updateQaListBox();
   }
 
+  function normalizeDemoSearch(value) {
+    return value.toLocaleLowerCase("vi").normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
+  }
+
+  function renderDemoTab() {
+    let search = document.getElementById("demo-search");
+    if (!search) {
+      viewRoot.innerHTML = `
+        <input type="search" id="demo-search" class="search-input" placeholder="Tìm tính năng hoặc vai trò…" aria-label="Tìm màn hình demo" value="${esc(demoQuery)}" />
+        <div class="qa-list" id="demo-list"></div>
+      `;
+      search = document.getElementById("demo-search");
+      search.addEventListener("input", renderDemoTab);
+    }
+    demoQuery = search.value;
+    const terms = normalizeDemoSearch(demoQuery).trim().split(/\s+/);
+    const role = screenContext?.role;
+    const origin = isSupportedOrigin ? baseOrigin : "https://brandhub.id.vn";
+    const matching = PRESETS.DEMO_LINKS.filter(({ label, role }) => {
+      const text = normalizeDemoSearch(`${label} ${role}`);
+      return terms.every((term) => text.includes(term));
+    });
+    matching.sort((a, b) => Number(b.role === role) - Number(a.role === role));
+    const list = document.getElementById("demo-list");
+    list.innerHTML = matching.map(({ label, role, route }) => `
+      <a class="qa-item demo-link" href="${esc(origin + PRESETS.resolveRoute(route, settings.customIds))}" target="_blank" rel="noopener">
+        <span class="qa-label">${esc(label)}</span>
+        <span class="badge">${esc(role)}</span>
+      </a>
+    `).join("") || '<p class="card-sub">Không tìm thấy màn hình demo.</p>';
+  }
+
   // ===========================================================================
   // TAB 4: DỮ LIỆU (1-CLICK HTTPS ADMIN RESET & 6-STEP PRODUCTION-SAFE SEED)
   // ===========================================================================
@@ -802,6 +835,7 @@
 
     document.getElementById("tab-btn-data").hidden = screenContext?.role !== "Admin";
     if (activeTabName === "current") renderCurrentTab();
+    else if (activeTabName === "demo") renderDemoTab();
     else if (activeTabName === "qa") renderQaTab();
     else renderDataTab();
   }

@@ -212,6 +212,32 @@
     { label: "Bảng giá Tín dụng AI (/admin/credit-prices)", role: "Admin", route: "/admin/credit-prices" }
   ];
 
+  const DEMO_LINKS = [
+    { label: "Gói truyền thông", role: "Owner", route: "/agency/{agency_id}/media-packages" },
+    { label: "Chiến dịch tuyển sinh 4 tuần", role: "Manager", route: "/workspaces/{workspace_id}/campaigns" },
+    { label: "Công việc và Subtask", role: "Manager", route: "/workspaces/{workspace_id}/tasks" },
+    { label: "Công việc và Subtask", role: "Creator", route: "/workspaces/{workspace_id}/tasks" },
+    { label: "Thiết kế khảo sát THPT", role: "Creator", route: "/workspaces/{workspace_id}/tasks/{survey_task_id}/survey" },
+    { label: "Brief bài ảnh Tuần 3", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={task_id}&step=brief" },
+    { label: "Tạo ảnh Ambassador và ghép sản phẩm", role: "Creator", route: "/workspaces/{workspace_id}/studio?media=image&taskId={task_id}" },
+    { label: "Gắn ảnh và nộp phần Media", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={task_id}&step=production" },
+    { label: "AI Caption, hashtag và kiểm duyệt", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={task_id}&step=caption" },
+    { label: "Kết quả duyệt và lịch sử phiên bản", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={task_id}&step=review" },
+    { label: "Sản xuất video ngắn Tuần 3", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={video_task_id}&step=production" },
+    { label: "Caption và hashtag video ngắn", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={video_task_id}&step=caption" },
+    { label: "Video Space của công việc", role: "Creator", route: "/workspaces/{workspace_id}/tasks/{video_task_id}/video?subtab=create" },
+    { label: "Duyệt bài Tuần 3 · Tầng Agency", role: "Manager", route: "/workspaces/{workspace_id}/task-approvals?task={task_id}" },
+    { label: "Duyệt bài Tuần 3 · Điền góp ý trả Caption", role: "Client", route: "/workspaces/{workspace_id}/task-approvals?task={task_id}" },
+    { label: "Kết nối bốn nền tảng xuất bản", role: "Manager", route: "/workspaces/{workspace_id}/social-accounts" },
+    { label: "Xuất bản bài ảnh Tuần 3", role: "Manager", route: "/workspaces/{workspace_id}/posts/{post_id}" },
+    { label: "Lịch đăng 4 tuần", role: "Creator", route: "/workspaces/{workspace_id}/calendar" },
+    { label: "Bảng điều khiển chiến dịch", role: "Creator", route: "/workspaces/{workspace_id}/dashboard" },
+    { label: "Nạp AI Credit bằng VietQR", role: "Owner", route: "/agency/{agency_id}/credit" },
+    { label: "Doanh thu và giao dịch VietQR", role: "Admin", route: "/admin?view=revenue" },
+    { label: "Hàng đợi kiểm duyệt nội dung", role: "Admin", route: "/admin?view=moderation" },
+    ...QA_LINKS
+  ];
+
   /**
    * Lộ trình chuẩn 2 máy (B0 Video Async Kickoff -> B1..B12 -> Show Video Published)
    */
@@ -540,6 +566,7 @@
     DEFAULT_IDS: DEFAULT_IDS,
     TEXTS: TEXTS,
     QA_LINKS: QA_LINKS,
+    DEMO_LINKS: DEMO_LINKS,
     getEditorStepKey: getEditorStepKey,
     resolveRoute: resolveRoute,
     matchScreenContext: matchScreenContext
