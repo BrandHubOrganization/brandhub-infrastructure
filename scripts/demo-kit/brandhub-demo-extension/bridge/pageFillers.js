@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.1.1)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.5.5)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,8 +7,14 @@
 (function () {
   "use strict";
 
-  if (window.__BH_KIT_BRIDGE_READY__) return;
+  const KIT_VERSION = "1.5.5";
+  if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
+  window.__BH_KIT_VERSION__ = KIT_VERSION;
+  window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_READY__ = true;
+
+  const DEFAULT_AGENCY_ID = "359a1839-18c7-48e2-8a68-f5f68c3375b6";
+  const DEFAULT_WORKSPACE_ID = "b47477c4-13ad-44ff-8c49-f73f1837461b";
 
   // Suppress floating cookie consent dialog on fresh presentation browser profiles so it never blocks bottom buttons
   try {
@@ -17,8 +23,9 @@
     }
   } catch (_) {}
 
-  // Instant SPA route-change event (0ms latency vs polling)
-  (function hookHistoryNavigation() {
+  // Instant SPA route-change event (0ms latency vs polling) — guarded against duplicate wrapping on hot-reload
+  if (!window.__BH_KIT_HISTORY_HOOKED__) {
+    window.__BH_KIT_HISTORY_HOOKED__ = true;
     const emitRoute = () => {
       try {
         queueMicrotask(() => window.dispatchEvent(new CustomEvent("__bh_kit_route__")));
@@ -36,7 +43,7 @@
         };
       }
     }
-  })();
+  }
 
   // Dual-Machine Zero-Flicker Auto-Sync (A6): invalidates React Query caches silently on window focus
   let lastSoftRefreshAt = 0;
@@ -72,15 +79,26 @@
     }
   }
 
-  window.addEventListener("focus", function () {
+  if (typeof window.__BH_KIT_FOCUS_HANDLER__ === "function") {
+    window.removeEventListener("focus", window.__BH_KIT_FOCUS_HANDLER__);
+  }
+  if (typeof window.__BH_KIT_VIS_HANDLER__ === "function") {
+    document.removeEventListener("visibilitychange", window.__BH_KIT_VIS_HANDLER__);
+  }
+  window.__BH_KIT_FOCUS_HANDLER__ = function () {
     triggerSoftRefresh(false);
-  });
-  document.addEventListener("visibilitychange", function () {
+  };
+  window.__BH_KIT_VIS_HANDLER__ = function () {
     if (!document.hidden) triggerSoftRefresh(false);
-  });
+  };
+  window.addEventListener("focus", window.__BH_KIT_FOCUS_HANDLER__);
+  document.addEventListener("visibilitychange", window.__BH_KIT_VIS_HANDLER__);
 
   const CAPTION_SEC = "section[aria-labelledby='section-POST.CAPTION']";
   const VIDEO_CAPTION_SEC = "section[aria-labelledby='section-VIDEO.CAPTION']";
+  const VIDEO_SCRIPT_SEC = "section[aria-labelledby='section-VIDEO.SCRIPT'], section[aria-labelledby='section-SHORT_VIDEO.SCRIPT']";
+  const VIDEO_SHOOT_SEC = "section[aria-labelledby='section-VIDEO.SHOOT']";
+  const VIDEO_EDIT_SEC = "section[aria-labelledby='section-VIDEO.EDIT']";
   const BRIEF_SEC = "section[aria-labelledby='section-POST.BRIEF']";
   const MEDIA_SEC = "section[aria-labelledby='section-POST.MEDIA']";
 
@@ -97,7 +115,7 @@
   }
 
   function setNativeValueSync(el, val, commit = true) {
-    if (!el) return false;
+    if (!el || el.tagName === "BUTTON") return false;
     if (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA") {
       const innerPm = el.classList && el.classList.contains("ProseMirror") ? el : el.querySelector && el.querySelector(".ProseMirror");
       if (innerPm) return setProseMirrorHtml(innerPm, plainToParagraphHtml(val), String(val));
@@ -109,7 +127,7 @@
         return true;
       }
       const innerInput = el.querySelector && el.querySelector("textarea, input");
-      if (innerInput) return setNativeValueSync(innerInput, val, commit);
+      if (innerInput && innerInput.tagName !== "BUTTON") return setNativeValueSync(innerInput, val, commit);
       return false;
     }
     const prev = el.value;
@@ -338,32 +356,78 @@
       .join("");
   }
 
+  function isVideoEditorDom() {
+    const stepWrap = document.querySelector("[data-tour='postEditor.steps']");
+    if (stepWrap) {
+      const allTabs = stepWrap.querySelectorAll("[role='tab']");
+      if (allTabs.length === 5) return true;
+      if (allTabs.length === 4) return false;
+    }
+    if (
+      document.querySelector(
+        "section[aria-labelledby='section-VIDEO.SCRIPT'], section[aria-labelledby='section-SHORT_VIDEO.SCRIPT'], section[aria-labelledby='section-VIDEO.SHOOT'], section[aria-labelledby='section-VIDEO.EDIT'], section[aria-labelledby='section-VIDEO.CAPTION'], #solo-video-publish-title, [data-testid='task-video-unified-card']"
+      )
+    ) {
+      return true;
+    }
+    return false;
+  }
+
   async function ensureEditorStep(stepKey) {
-    const idxMap = { brief: 0, production: 1, caption: 2, review: 3 };
-    const idx = idxMap[stepKey] != null ? idxMap[stepKey] : 2;
-    const end = Date.now() + 3500;
+    const idxMap4 = { brief: 0, production: 1, editing: 1, caption: 2, review: 3 };
+    const idxMap5 = { brief: 0, production: 1, editing: 2, caption: 3, review: 4 };
+    const labelMatchers = {
+      brief: /brief|ý tưởng|kịch bản|nghiên cứu|script/i,
+      production: /quay\s*&\s*tư liệu|sản xuất|hình ảnh|media|shoot|production/i,
+      editing: /dựng video|editing|timeline/i,
+      caption: /caption|nội dung|xem trước/i,
+      review: /duyệt|đăng|review|publish|xuất bản/i
+    };
+    const matcher = labelMatchers[stepKey] || null;
+    const end = Date.now() + 4000;
     while (Date.now() < end) {
       const stepWrap = document.querySelector("[data-tour='postEditor.steps']");
       if (!stepWrap) return true;
       const tabs = Array.from(stepWrap.querySelectorAll("[role='tab']")).filter(isVisible);
-      if (tabs.length > idx) {
-        if (tabs[idx].getAttribute("aria-selected") === "true") return true;
-        tabs[idx].click();
-        await sleep(180);
-        return true;
+      if (tabs.length >= 4) {
+        const isFiveTab = tabs.length === 5;
+        const map = isFiveTab ? idxMap5 : idxMap4;
+        const idx = map[stepKey] != null ? map[stepKey] : isFiveTab ? 3 : 2;
+        let targetTab = tabs[idx] || null;
+        if (matcher) {
+          const tabTxt = (t) => ((t.getAttribute("aria-label") || "") + " " + (t.innerText || t.textContent || "")).trim();
+          if (!targetTab || !matcher.test(tabTxt(targetTab))) {
+            const matchedTab = tabs.find((t) => matcher.test(tabTxt(t)));
+            if (matchedTab) targetTab = matchedTab;
+          }
+        }
+        if (targetTab) {
+          if (targetTab.getAttribute("aria-selected") === "true" || targetTab.getAttribute("data-state") === "active") {
+            return true;
+          }
+          targetTab.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" }));
+          targetTab.click();
+          await sleep(180);
+          return true;
+        }
       }
       const pickerBtn = Array.from(stepWrap.querySelectorAll("button[aria-haspopup='menu'], button")).find(
         (b) => isVisible(b) && b.getAttribute("role") !== "tab"
       );
       if (pickerBtn) {
         const ratio = (pickerBtn.innerText || "").trim();
+        const isFivePicker = ratio.includes("/5") || isVideoEditorDom();
+        const map = isFivePicker ? idxMap5 : idxMap4;
+        const idx = map[stepKey] != null ? map[stepKey] : isFivePicker ? 3 : 2;
         if (ratio.startsWith(idx + 1 + "/")) return true;
         pickerBtn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" }));
         pickerBtn.click();
         await sleep(160);
         const items = Array.from(document.querySelectorAll("[role='menu'] [role='menuitem']")).filter(isVisible);
-        if (items[idx]) {
-          items[idx].click();
+        const matchedItem =
+          (matcher && items.find((it) => matcher.test((it.innerText || it.textContent || "").trim()))) || items[idx];
+        if (matchedItem) {
+          matchedItem.click();
           await sleep(180);
           return true;
         }
@@ -762,6 +826,10 @@
         return { ok: true, label: "Brief đã duyệt → Sang Bước 2" };
       }
       await unlockSectionIfNeeded(BRIEF_SEC);
+      sec.querySelectorAll("details").forEach((d) => {
+        if (!d.open) d.open = true;
+      });
+      await sleep(60);
       await waitForSelector(BRIEF_SEC + " .ProseMirror, " + BRIEF_SEC + " textarea", 3500);
       const pm = sec.querySelector(".ProseMirror");
       const area = sec.querySelector("textarea");
@@ -771,26 +839,203 @@
       } else if (area && isVisible(area)) {
         await setReactValue(area, notes, typewriter);
       }
-      const urlInp = sec.querySelector("input[type='url'], input[placeholder*='https://']");
-      if (urlInp && isVisible(urlInp)) {
-        await setReactValue(urlInp, texts.brief_source_url || "https://tuyensinh.fpt.edu.vn", false);
+      const srcUrl = texts.brief_source_url || "https://tuyensinh.fpt.edu.vn";
+      const alreadyHasChip = Array.from(sec.querySelectorAll("span")).some(
+        (sp) => (sp.textContent || "").trim() === srcUrl
+      );
+      const urlInp = sec.querySelector(
+        "input[placeholder*='nguồn tham khảo'], input[placeholder*='Enter'], input[type='url'], input[placeholder*='https://']"
+      );
+      if (!alreadyHasChip && urlInp && isVisible(urlInp) && !urlInp.disabled) {
+        urlInp.scrollIntoView({ block: "nearest" });
+        urlInp.focus();
+        setNativeValueSync(urlInp, srcUrl, true);
+        await sleep(90);
+        const rowWrap = urlInp.parentElement || sec;
+        const addChipBtn = findButtonByText(["Thêm", "Add"], rowWrap, false);
+        if (addChipBtn && !addChipBtn.disabled) {
+          addChipBtn.click();
+        } else {
+          urlInp.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })
+          );
+        }
+        await sleep(90);
+        if ((urlInp.value || "").trim()) {
+          urlInp.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })
+          );
+          const retryAddBtn = findButtonByText(["Thêm", "Add"], rowWrap, false);
+          if (retryAddBtn && !retryAddBtn.disabled) retryAddBtn.click();
+        }
       }
       return { ok: true, label: "Đã điền Brief & Nguồn" };
     }
 
-    // 3b. CREATOR FULL-WORKFLOW STEP NAVIGATION & STUDIO IMAGE / AVATAR HELPERS
+    // 3b. CREATOR / OWNER / MANAGER FULL-WORKFLOW STEP NAVIGATION & STUDIO IMAGE / VIDEO HELPERS
     if (presetId === "EDITOR_GO_PRODUCTION") {
       await waitForSelector("[data-tour='postEditor.steps']", 6000);
       await ensureEditorStep("production");
-      await waitForEditorLoaded(MEDIA_SEC);
-      return { ok: true, label: "Đã mở Bước 2 · Sản xuất" };
+      await waitForEditorLoaded(isVideoEditorDom() ? VIDEO_SHOOT_SEC : MEDIA_SEC);
+      return { ok: true, label: isVideoEditorDom() ? "Đã mở Bước 2 · Quay & Tư liệu" : "Đã mở Bước 2 · Sản xuất" };
+    }
+
+    if (presetId === "EDITOR_GO_EDITING") {
+      await waitForSelector("[data-tour='postEditor.steps']", 6000);
+      const openEditBtn = findButtonByText(["Sang bước Dựng Video", "Dựng Video (Node & CapCut)"], document, false);
+      if (openEditBtn) {
+        openEditBtn.scrollIntoView({ block: "nearest" });
+        openEditBtn.click();
+        await sleep(220);
+      } else {
+        await ensureEditorStep("editing");
+      }
+      return { ok: true, label: "Đã mở Bước 3 · Dựng Video" };
     }
 
     if (presetId === "EDITOR_GO_CAPTION") {
       await waitForSelector("[data-tour='postEditor.steps']", 6000);
       await ensureEditorStep("caption");
-      await waitForEditorLoaded(CAPTION_SEC);
-      return { ok: true, label: "Đã mở Bước 3 · Caption" };
+      await waitForEditorLoaded(isVideoEditorDom() ? VIDEO_CAPTION_SEC : CAPTION_SEC);
+      return { ok: true, label: isVideoEditorDom() ? "Đã mở Bước 4 · Caption Video" : "Đã mở Bước 3 · Caption" };
+    }
+
+    if (presetId === "VIDEO_BRIEF_SCRIPT") {
+      await waitForSelector("[data-tour='postEditor.steps'], " + VIDEO_SCRIPT_SEC, 8000);
+      await ensureEditorStep("brief");
+      await waitForEditorLoaded(VIDEO_SCRIPT_SEC);
+      const sec = document.querySelector(VIDEO_SCRIPT_SEC);
+      if (!sec) {
+        await ensureEditorStep("production");
+        return { ok: true, label: "Đã chuyển sang Quay & Tư liệu" };
+      }
+      const fs = sec.querySelector("fieldset");
+      const reopenBtn = findButtonByText(["Mở lại", "Chỉnh sửa lại", "Sửa lại", "Edit again", "Reopen"], sec, false);
+      if (fs && fs.disabled && !reopenBtn) {
+        await ensureEditorStep("production");
+        return { ok: true, label: "Kịch bản đã duyệt → Bước 2" };
+      }
+      const pm = sec.querySelector(".ProseMirror");
+      if (pm && isVisible(pm) && pm.getAttribute("contenteditable") !== "false" && !(pm.innerText || "").trim()) {
+        const idea = texts.video_script_idea || texts.video_caption_clean || "";
+        await writeRichText(pm, plainToParagraphHtml(idea), idea, typewriter);
+      }
+      const subBtn = findButtonByText(["Nộp phần", "Nộp lại", "Lưu"], sec, false);
+      if (subBtn) pulseTarget(subBtn);
+      return { ok: true, label: "Đã kiểm tra Kịch bản Video" };
+    }
+
+    if (presetId === "VIDEO_SHOOT_TO_PUBLISH") {
+      await waitForSelector("[data-tour='postEditor.steps']", 6000);
+      await ensureEditorStep("production");
+      const soloPanel = document.querySelector("section[aria-labelledby='solo-video-publish-title']");
+      if (soloPanel && isVisible(soloPanel)) {
+        soloPanel.scrollIntoView({ block: "center", behavior: "smooth" });
+        const runAllBtn =
+          findButtonByText(["Làm hết", "Run all", "Xác nhận trang", "Sang bước Dựng Video"], soloPanel, false) ||
+          findButtonByText(["Sang bước Dựng Video"], document, false);
+        if (runAllBtn) pulseTarget(runAllBtn);
+        return { ok: true, label: "Đã mở Shoot-to-Publish" };
+      }
+      const openEditBtn = findButtonByText(["Sang bước Dựng Video", "Dựng Video (Node & CapCut)"], document, false);
+      if (openEditBtn) {
+        openEditBtn.scrollIntoView({ block: "center" });
+        pulseTarget(openEditBtn);
+        return { ok: true, label: "Sẵn sàng sang Dựng Video" };
+      }
+      return { ok: true, label: "Đã mở Quay & Tư liệu" };
+    }
+
+    if (presetId === "VIDEO_SWITCH_SUBTAB") {
+      if (/\/workspaces\/[^/]+\/editor/.test(window.location.pathname || "")) {
+        await ensureEditorStep("editing");
+        await sleep(160);
+      }
+      const scope = document.querySelector("[data-testid='task-video-unified-card']") || document.querySelector("main") || document;
+      const editBtn =
+        Array.from(scope.querySelectorAll("button, [role='radio'], [role='tab']")).find(
+          (b) => isVisible(b) && /^edit video$/i.test((b.innerText || b.textContent || "").trim())
+        ) || findButtonByText(["Edit video"], scope, true);
+      const createBtn =
+        Array.from(scope.querySelectorAll("button, [role='radio'], [role='tab']")).find(
+          (b) => isVisible(b) && /^tạo video$/i.test((b.innerText || b.textContent || "").trim())
+        ) || findButtonByText(["Tạo video"], scope, true);
+      const isBtnActive = (b) =>
+        Boolean(
+          b &&
+            (b.getAttribute("aria-checked") === "true" ||
+              b.getAttribute("aria-pressed") === "true" ||
+              b.getAttribute("aria-selected") === "true" ||
+              b.getAttribute("data-state") === "active")
+        );
+      if (editBtn && createBtn) {
+        const nextBtn = isBtnActive(editBtn) ? createBtn : editBtn;
+        const nextLabel = nextBtn === createBtn ? "Đã mở Tạo video (Node-Flow)" : "Đã mở Edit video (CapCut)";
+        nextBtn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" }));
+        nextBtn.click();
+        await sleep(180);
+        return { ok: true, label: nextLabel };
+      }
+      if (editBtn) {
+        editBtn.click();
+        return { ok: true, label: "Đã mở Edit video (CapCut)" };
+      }
+      return { ok: false, error: "Chưa tìm thấy thanh chuyển Edit video / Tạo video." };
+    }
+
+    if (presetId === "EDITOR_SUBMIT_CAPTION") {
+      await waitForSelector("[data-tour='postEditor.steps']", 6000);
+      await ensureEditorStep("caption");
+      const activeCapSel = document.querySelector(VIDEO_CAPTION_SEC) ? VIDEO_CAPTION_SEC : CAPTION_SEC;
+      await waitForEditorLoaded(activeCapSel);
+      const sec = document.querySelector(activeCapSel);
+      if (!sec) {
+        return { ok: false, error: "Không tìm thấy phần Nội dung Caption." };
+      }
+      const saveBtn = findButtonByText(["Lưu", "Save"], sec, true);
+      if (saveBtn) {
+        saveBtn.click();
+        await sleep(700);
+      }
+      const submitBtn = findButtonByText(["Nộp phần", "Nộp lại"], sec, true);
+      if (submitBtn) {
+        submitBtn.scrollIntoView({ block: "nearest" });
+        submitBtn.click();
+        await sleep(900);
+        triggerSoftRefresh(true);
+        await ensureEditorStep("review");
+        return { ok: true, label: "Đã nộp Caption → Sang Duyệt" };
+      }
+      await ensureEditorStep("review");
+      return { ok: true, label: "Đã chuyển sang Duyệt & Đăng" };
+    }
+
+    if (presetId === "B8_INTERNAL_APPROVE") {
+      await waitForSelector("[data-tour='postEditor.steps']", 6000);
+      await ensureEditorStep("review");
+      await sleep(220);
+      const selfApproveBtn = document.querySelector("[data-testid='editor-personal-self-approve-btn']");
+      if (selfApproveBtn && isVisible(selfApproveBtn) && !selfApproveBtn.disabled) {
+        selfApproveBtn.scrollIntoView({ block: "center" });
+        selfApproveBtn.click();
+        await sleep(750);
+        triggerSoftRefresh(true);
+        return { ok: true, label: "Đã tự duyệt nhanh (Solo)!" };
+      }
+      const approveAllBtn =
+        document.querySelector("[data-testid='approve-all-pending-sections-btn']") ||
+        findButtonByText(["Duyệt tất cả", "Phê duyệt nội bộ", "Duyệt phần"], document, false);
+      if (approveAllBtn && isVisible(approveAllBtn) && !approveAllBtn.disabled) {
+        approveAllBtn.scrollIntoView({ block: "center" });
+        approveAllBtn.click();
+        await sleep(650);
+        triggerSoftRefresh(true);
+        return { ok: true, label: "Đã phê duyệt nội bộ!" };
+      }
+      triggerSoftRefresh(true);
+      await sleep(250);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return { ok: true, label: "Đã đồng bộ kết quả duyệt" };
     }
 
     if (presetId === "EDITOR_OPEN_STUDIO_IMAGE") {
@@ -803,85 +1048,94 @@
       return { ok: true, label: "Đang mở Studio Ảnh..." };
     }
 
-    if (presetId === "STUDIO_CREATE_AVATAR") {
+    if (presetId === "STUDIO_CREATE_AVATAR" || presetId === "STUDIO_AD_COMPOSER_FPTU") {
       if (/\/workspaces\/[^/]+\/editor/.test(window.location.pathname || "")) {
         await ensureEditorStep("production");
         await waitForEditorLoaded(MEDIA_SEC);
+        await unlockSectionIfNeeded(MEDIA_SEC);
       }
+      let adTabCheck = document.querySelector("[data-testid='studio-tab-ad-composer']");
+      if (!adTabCheck || !isVisible(adTabCheck)) {
+        const aiStudioWrap = document.querySelector("[data-tour='postEditor.aiStudio']");
+        const openImgStudioBtn =
+          (aiStudioWrap &&
+            (findButtonByText(["Tạo ảnh bằng AI", "Tạo ảnh", "AI Image", "Generate image"], aiStudioWrap, false) ||
+              Array.from(aiStudioWrap.querySelectorAll("button")).find((b) => isVisible(b) && !b.disabled))) ||
+          findButtonByText(["Tạo ảnh bằng AI"], document, false);
+        if (openImgStudioBtn) {
+          openImgStudioBtn.scrollIntoView({ block: "center" });
+          openImgStudioBtn.click();
+          await waitForSelector(
+            "[role='dialog'] [data-testid='studio-tab-ad-composer'], [data-testid='studio-tab-ad-composer']",
+            6500
+          );
+        }
+      }
+      const studioScope =
+        Array.from(document.querySelectorAll("[role='dialog']")).filter(isVisible).pop() || document;
       // Ensure "Cơ bản" (simple mode) & "Ghép sản phẩm" (ad-composer)
-      const simpleModeBtn = findButtonByText(["Cơ bản"], document, true);
+      const simpleModeBtn = findButtonByText(["Cơ bản"], studioScope, true) || findButtonByText(["Cơ bản"], document, true);
       if (simpleModeBtn) {
-        const activeCls = (simpleModeBtn.className || "").includes("bg-brand-orange") || simpleModeBtn.getAttribute("aria-pressed") === "true";
+        const activeCls =
+          (simpleModeBtn.className || "").includes("bg-brand-orange") ||
+          simpleModeBtn.getAttribute("aria-pressed") === "true" ||
+          simpleModeBtn.getAttribute("aria-checked") === "true";
         if (!activeCls) {
           simpleModeBtn.click();
           await sleep(180);
         }
       }
-      const adTabBtn = await waitForSelector("[data-testid='studio-tab-ad-composer']", 4000);
-      if (adTabBtn && adTabBtn.getAttribute("aria-pressed") !== "true") {
-        adTabBtn.click();
-        await sleep(160);
-      }
-      const findModelPromptBox = () =>
-        Array.from(document.querySelectorAll("textarea")).find(
-          (ta) =>
-            isVisible(ta) &&
-            /mô tả mẫu|female|nữ 24|ánh sáng studio/i.test((ta.getAttribute("aria-label") || "") + " " + (ta.getAttribute("placeholder") || ""))
-        );
-      let modelBox = findModelPromptBox();
-      if (!modelBox) {
-        const openCreatorBtn =
-          findButtonByText(["Tạo người mẫu", "Tạo mẫu AI"], document, false);
-        if (openCreatorBtn) {
-          openCreatorBtn.click();
-          const waitEnd = Date.now() + 3000;
-          while (Date.now() < waitEnd && !modelBox) {
-            await sleep(120);
-            modelBox = findModelPromptBox();
-          }
-        }
-      }
-      if (!modelBox) {
-        return { ok: false, error: "Chưa mở được khung Tạo người mẫu trong ô Người mẫu." };
-      }
-      await setReactValue(modelBox, texts.avatar_k23_prompt || "", typewriter);
-      const genAvatarBtn = findButtonByText(["Tạo mẫu"], document, true);
-      if (genAvatarBtn) {
-        genAvatarBtn.scrollIntoView({ block: "nearest" });
-        pulseTarget(genAvatarBtn);
-      }
-      return { ok: true, label: "Đã điền mô tả Avatar K23!" };
-    }
-
-    if (presetId === "STUDIO_AD_COMPOSER_FPTU") {
-      if (/\/workspaces\/[^/]+\/editor/.test(window.location.pathname || "")) {
-        await ensureEditorStep("production");
-        await waitForEditorLoaded(MEDIA_SEC);
-      }
-      const simpleModeBtn = findButtonByText(["Cơ bản"], document, true);
-      if (simpleModeBtn) {
-        const activeCls = (simpleModeBtn.className || "").includes("bg-brand-orange") || simpleModeBtn.getAttribute("aria-pressed") === "true";
-        if (!activeCls) {
-          simpleModeBtn.click();
-          await sleep(180);
-        }
-      }
-      const adTabBtn = await waitForSelector("[data-testid='studio-tab-ad-composer']", 4000);
+      const adTabBtn = await waitForSelector(
+        "[role='dialog'] [data-testid='studio-tab-ad-composer'], [data-testid='studio-tab-ad-composer']",
+        4500
+      );
       if (adTabBtn && adTabBtn.getAttribute("aria-pressed") !== "true") {
         adTabBtn.click();
         await sleep(180);
       }
-      const ratioBtn = findButtonByText(["4:5 Feed", "4:5"], document, false);
+
+      if (presetId === "STUDIO_CREATE_AVATAR") {
+        const findModelPromptBox = () =>
+          Array.from(studioScope.querySelectorAll("textarea")).find(
+            (ta) =>
+              isVisible(ta) &&
+              /mô tả mẫu|female|nữ 24|ánh sáng studio/i.test((ta.getAttribute("aria-label") || "") + " " + (ta.getAttribute("placeholder") || ""))
+          );
+        let modelBox = findModelPromptBox();
+        if (!modelBox) {
+          const openCreatorBtn = findButtonByText(["Tạo người mẫu", "Tạo mẫu AI"], studioScope, false);
+          if (openCreatorBtn) {
+            openCreatorBtn.click();
+            const waitEnd = Date.now() + 3000;
+            while (Date.now() < waitEnd && !modelBox) {
+              await sleep(120);
+              modelBox = findModelPromptBox();
+            }
+          }
+        }
+        if (!modelBox) {
+          return { ok: false, error: "Chưa mở được khung Tạo người mẫu trong ô Người mẫu." };
+        }
+        await setReactValue(modelBox, texts.avatar_k23_prompt || "", typewriter);
+        const genAvatarBtn = findButtonByText(["Tạo mẫu"], studioScope, true);
+        if (genAvatarBtn) {
+          genAvatarBtn.scrollIntoView({ block: "nearest" });
+          pulseTarget(genAvatarBtn);
+        }
+        return { ok: true, label: "Đã điền mô tả Avatar K23!" };
+      }
+
+      const ratioBtn = findButtonByText(["4:5 Feed", "4:5"], studioScope, false);
       if (ratioBtn) {
         ratioBtn.click();
         await sleep(100);
       }
-      const promptInput = await waitForSelector("[data-testid='studio-qwen-prompt-input']", 4000);
+      const promptInput = await waitForSelector("[data-testid='studio-qwen-prompt-input']", 4000, studioScope);
       if (!promptInput || !isVisible(promptInput)) {
         return { ok: false, error: "Chưa tìm thấy ô nhập mô tả của Studio Ghép sản phẩm." };
       }
       await setReactValue(promptInput, texts.studio_ad_composer_prompt || "", typewriter);
-      const genBtn = document.querySelector("[data-testid='studio-qwen-generate-btn']");
+      const genBtn = studioScope.querySelector("[data-testid='studio-qwen-generate-btn']") || document.querySelector("[data-testid='studio-qwen-generate-btn']");
       if (genBtn) {
         genBtn.scrollIntoView({ block: "nearest" });
         pulseTarget(genBtn);
@@ -931,19 +1185,24 @@
       if (!sec) {
         return { ok: false, error: "Không tìm thấy phần Hình ảnh & Tư liệu (POST.MEDIA)." };
       }
-      // If user generated an image in the embedded Studio panel and hasn't clicked "Gắn Task" yet, attach it cleanly first
+      // If user generated an image in the Studio dialog / panel and hasn't clicked "Gắn Task" yet, attach it cleanly first
       const mediaDropzone = sec.querySelector("[data-tour='postEditor.media']");
       const attachedThumbCount = mediaDropzone ? mediaDropzone.querySelectorAll("img, video").length : 0;
-      const studioOutActions = sec.querySelector("[data-testid='studio-output-actions']");
+      const studioOutActions = document.querySelector("[data-testid='studio-output-actions']");
       if (attachedThumbCount === 0 && studioOutActions && isVisible(studioOutActions)) {
-        const attachInPanel = findButtonByText(["Gắn Task"], studioOutActions, false);
+        const attachInPanel = findButtonByText(["Gắn Task", "Đưa vào bài", "Dùng ảnh", "Áp dụng", "Apply"], studioOutActions, false);
         if (attachInPanel) {
           attachInPanel.click();
-          const waitAttachEnd = Date.now() + 3000;
+          const waitAttachEnd = Date.now() + 3500;
           while (Date.now() < waitAttachEnd) {
             const imgs = mediaDropzone ? mediaDropzone.querySelectorAll("img, video").length : 0;
             if (imgs > 0) break;
             await sleep(120);
+          }
+          const openStudioClose = document.querySelector("[role='dialog'] [data-slot='dialog-close']");
+          if (openStudioClose && isVisible(openStudioClose)) {
+            openStudioClose.click();
+            await sleep(160);
           }
         }
       }
@@ -1227,22 +1486,41 @@
       return { ok: true, label: "Đã điền Video + " + tagCount + " Hashtags" };
     }
 
-    // 7. B7 — CLIENT RETURN NOTE (SectionReturnDialog over ApprovalDetailModal Sheet)
-    if (presetId === "B7_CLIENT_RETURN") {
-      let dlg = Array.from(document.querySelectorAll("[data-slot='dialog-content']")).filter(
+    // 7. B7 / B9 — CLIENT RETURN NOTE (Works on BOTH /portal SectionApprovalQueue AND /task-approvals ApprovalDetailModal Sheet)
+    if (presetId === "B9_CLIENT_RETURN_MODAL" || presetId === "B7_CLIENT_RETURN") {
+      let dlg = Array.from(document.querySelectorAll("[data-slot='dialog-content'], [role='dialog']")).filter(
         (d) => isVisible(d) && d.querySelector("textarea")
       ).pop();
       if (!dlg) {
-        let capSec = document.querySelector("section[data-section-key='POST.CAPTION']");
-        let retBtn = capSec ? findButtonByText(["Trả lại", "Yêu cầu sửa", "Return"], capSec, false) : null;
+        // Expand SectionApprovalQueue on /portal if collapsed
+        const expandQueueBtn = document.querySelector("[aria-controls='section-approval-queue-body'][aria-expanded='false']");
+        if (expandQueueBtn && isVisible(expandQueueBtn)) {
+          expandQueueBtn.click();
+          await sleep(160);
+        }
+        const findCaptionReturnBtn = () => {
+          const capSec =
+            document.querySelector("section[data-section-key='POST.CAPTION']") ||
+            document.querySelector("section[data-section-key$='.CAPTION']");
+          if (capSec) {
+            const btn = findButtonByText(["Trả lại", "Yêu cầu sửa", "Return"], capSec, false);
+            if (btn) return btn;
+          }
+          const anySec = Array.from(document.querySelectorAll("section[data-section-key]")).find((s) =>
+            Boolean(findButtonByText(["Trả lại", "Yêu cầu sửa", "Return"], s, false))
+          );
+          return anySec ? findButtonByText(["Trả lại", "Yêu cầu sửa", "Return"], anySec, false) : null;
+        };
+        let retBtn = findCaptionReturnBtn();
         if (!retBtn) {
           // Immediately soft-refresh at 0ms so Client picks up Manager's B6 approval without waiting!
           triggerSoftRefresh(true);
+          const isPortalPage = /\/portal(?:\/|$)/.test(window.location.pathname || "");
           const sheetOpen = Boolean(
             isVisible(document.querySelector("[data-slot='sheet-content']")) ||
               (window.location.search || "").includes("task=")
           );
-          if (!sheetOpen) {
+          if (!isPortalPage && !sheetOpen) {
             const card = Array.from(document.querySelectorAll("main button, main [role='button'], main article")).find(
               (el) =>
                 isVisible(el) &&
@@ -1253,24 +1531,21 @@
           const waitRetEnd = Date.now() + 8500;
           while (Date.now() < waitRetEnd && !retBtn) {
             await sleep(200);
-            capSec = document.querySelector("section[data-section-key='POST.CAPTION']");
-            if (capSec) {
-              retBtn = findButtonByText(["Trả lại", "Yêu cầu sửa", "Return"], capSec, false);
-            }
+            retBtn = findCaptionReturnBtn();
           }
         }
         if (retBtn) {
           retBtn.scrollIntoView({ block: "nearest" });
           retBtn.click();
-          await waitForSelector("[data-slot='dialog-content'] textarea", 4000);
-          dlg = Array.from(document.querySelectorAll("[data-slot='dialog-content']")).filter(
+          await waitForSelector("[data-slot='dialog-content'] textarea, [role='dialog'] textarea", 4000);
+          dlg = Array.from(document.querySelectorAll("[data-slot='dialog-content'], [role='dialog']")).filter(
             (d) => isVisible(d) && d.querySelector("textarea")
           ).pop();
         }
       }
       const area = dlg ? dlg.querySelector("textarea") : null;
       if (!area) {
-        return { ok: false, error: "Chỉ vai trò Client ở bước B7 mới có nút Trả lại phần Nội dung." };
+        return { ok: false, error: "Chưa thấy mục Nội dung chờ Client duyệt để bấm Trả lại." };
       }
       await setReactValue(area, texts.client_reject_note || "", typewriter);
       const confirmBtn = findButtonByText(["Trả lại", "Xác nhận", "Gửi"], dlg, false);
@@ -1511,10 +1786,21 @@
         const fmt = (d) => d.toISOString().slice(0, 10);
         const startEl = document.getElementById("oos-task-start");
         const dueEl = document.getElementById("oos-task-due");
-        if (startEl && !startEl.value) setNativeValueSync(startEl, fmt(today));
-        if (dueEl && !dueEl.value) setNativeValueSync(dueEl, fmt(due));
+        if (startEl && (startEl.tagName === "INPUT" || startEl.tagName === "TEXTAREA") && !startEl.value) {
+          setNativeValueSync(startEl, fmt(today));
+        }
+        if (dueEl && (dueEl.tagName === "INPUT" || dueEl.tagName === "TEXTAREA") && !dueEl.value) {
+          setNativeValueSync(dueEl, fmt(due));
+        }
 
         const dlg = oosName.closest("[data-slot='dialog-content'], [role='dialog']") || document;
+        for (const feedLabel of ["Facebook · Feed", "Instagram · Feed", "Threads · Feed"]) {
+          const feedBtn = dlg.querySelector("button[aria-label='" + feedLabel + "']");
+          if (feedBtn && isVisible(feedBtn) && feedBtn.getAttribute("aria-pressed") === "false") {
+            feedBtn.click();
+            await sleep(50);
+          }
+        }
         const pmDeadline = Date.now() + 2500;
         while (Date.now() < pmDeadline && dlg.querySelectorAll(".ProseMirror").length < 2) {
           await sleep(120);
@@ -1567,14 +1853,16 @@
       const qDesc = document.querySelector("#quick-task-desc") || (qName.closest("[role='dialog']") && qName.closest("[role='dialog']").querySelector("textarea"));
       if (qDesc) await setReactValue(qDesc, texts.quick_task_desc || "", typewriter);
       const qDue = document.querySelector("#quick-task-due");
-      if (qDue && !qDue.value) {
+      if (qDue && (qDue.tagName === "INPUT" || qDue.tagName === "TEXTAREA") && !qDue.value) {
         const due = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
         setNativeValueSync(qDue, due);
       }
       const dlg = qName.closest("[role='dialog']") || document;
-      for (const plat of ["Facebook", "Instagram", "Threads"]) {
-        const btn = findButtonByText([plat], dlg, false);
-        if (btn && btn.getAttribute("aria-pressed") === "false") {
+      for (const feedLabel of ["Facebook · Feed", "Instagram · Feed", "Threads · Feed"]) {
+        const exactFeedBtn = dlg.querySelector("button[aria-label='" + feedLabel + "']");
+        const platName = feedLabel.split(" · ")[0];
+        const btn = exactFeedBtn || findButtonByText([platName], dlg, false);
+        if (btn && isVisible(btn) && btn.getAttribute("aria-pressed") === "false") {
           btn.click();
           await sleep(60);
         }
@@ -1649,18 +1937,73 @@
     }
     // 13. AD-HOC: SURVEY EDITOR (/tasks/:id/survey)
     if (presetId === "AD_HOC_SURVEY") {
-      await waitForSelector("[data-tour='surveyEditor.surveyHeader'] input, main input, main textarea", 6000);
-      const headerInput =
-        document.querySelector("[data-tour='surveyEditor.surveyHeader'] input") ||
-        Array.from(document.querySelectorAll("main input")).find(isVisible);
-      if (!headerInput) {
+      await waitForSelector(
+        "[data-tour='surveyEditor.surveyHeader'] input, main [contenteditable='true'], main input, main textarea",
+        6000
+      );
+      const fillSurveyContentEditable = (ce, text) => {
+        if (!ce || !text) return false;
+        ce.scrollIntoView({ block: "nearest" });
+        ce.focus();
+        try {
+          document.execCommand("selectAll", false);
+        } catch (_) {
+          const sel = window.getSelection();
+          if (sel) {
+            const range = document.createRange();
+            range.selectNodeContents(ce);
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+        }
+        let inserted = false;
+        try {
+          inserted = document.execCommand("insertText", false, String(text));
+        } catch (_) {}
+        if (!inserted || (ce.textContent || "").trim() !== String(text).trim()) {
+          ce.textContent = String(text);
+        }
+        ce.dispatchEvent(new InputEvent("input", { bubbles: true, data: String(text), inputType: "insertText" }));
+        ce.blur();
+        return true;
+      };
+
+      const headerInput = document.querySelector("[data-tour='surveyEditor.surveyHeader'] input");
+      if (headerInput && isVisible(headerInput) && !headerInput.readOnly) {
+        await setReactValue(headerInput, texts.survey_title || "", typewriter);
+      }
+
+      const mainScope = document.querySelector("main") || document;
+      const editables = Array.from(mainScope.querySelectorAll("[contenteditable='true']")).filter(
+        (el) =>
+          isVisible(el) &&
+          !el.closest("[data-tour='surveyEditor.surveyHeader']") &&
+          !el.closest("#bh-content-kit-host") &&
+          !el.classList.contains("ProseMirror")
+      );
+      if (editables.length > 0) {
+        const values = [texts.survey_title, texts.survey_intro, texts.survey_q1, texts.survey_q2];
+        for (let i = 0; i < Math.min(editables.length, values.length); i++) {
+          if (values[i]) {
+            fillSurveyContentEditable(editables[i], values[i]);
+            await sleep(50);
+          }
+        }
+        return { ok: true, label: "Đã điền Khảo sát" };
+      }
+
+      // Fallback for plain input/textarea survey form
+      const fallbackTitle = headerInput || Array.from(mainScope.querySelectorAll("input")).find(isVisible);
+      if (!fallbackTitle) {
         return { ok: false, error: "Hãy mở Trình thiết kế Khảo sát (/survey) trước." };
       }
-      await setReactValue(headerInput, texts.survey_title || "", typewriter);
-      const areas = Array.from(document.querySelectorAll("main textarea")).filter(isVisible);
+      if (fallbackTitle !== headerInput) {
+        await setReactValue(fallbackTitle, texts.survey_title || "", typewriter);
+      }
+      const areas = Array.from(mainScope.querySelectorAll("textarea")).filter(isVisible);
       if (areas[0]) await setReactValue(areas[0], texts.survey_intro || "", typewriter);
-      const textInputs = Array.from(document.querySelectorAll("main input[type='text'], main input:not([type])")).filter(
-        (el) => isVisible(el) && el !== headerInput
+      const textInputs = Array.from(mainScope.querySelectorAll("input[type='text'], input:not([type])")).filter(
+        (el) => isVisible(el) && el !== fallbackTitle
       );
       if (textInputs[0]) await setReactValue(textInputs[0], texts.survey_q1 || "", false);
       if (textInputs[1]) await setReactValue(textInputs[1], texts.survey_q2 || "", false);
@@ -1689,7 +2032,7 @@
       }
       const combo = scope.querySelector("[role='combobox'], button[aria-haspopup='listbox']");
       if (combo && isVisible(combo)) {
-        await selectComboboxOption(combo, texts.partner_type || "Báo điện tử");
+        await selectComboboxOption(combo, texts.partner_type || "Báo chí");
       }
       const inputs = Array.from(scope.querySelectorAll("input")).filter((i) => isVisible(i) && i.type !== "hidden" && i.type !== "checkbox");
       const vals = [
@@ -1706,6 +2049,26 @@
       return { ok: true, label: "Đã điền Báo Tuổi Trẻ" };
     }
 
+    // 15. ADMIN QUICK ACTIONS (/admin)
+    if (presetId === "ADMIN_SYNC_DASHBOARD") {
+      triggerSoftRefresh(true);
+      const refreshBtn = findButtonByText(["Làm mới", "Tải lại", "Refresh"], document.querySelector("main") || document, false);
+      if (refreshBtn) refreshBtn.click();
+      return { ok: true, label: "Đã đồng bộ dữ liệu Admin" };
+    }
+    if (presetId === "ADMIN_GO_MODERATION") {
+      window.location.assign("/admin?view=moderation");
+      return { ok: true, label: "Đang mở Kiểm duyệt..." };
+    }
+    if (presetId === "ADMIN_GO_REVENUE") {
+      window.location.assign("/admin?view=revenue");
+      return { ok: true, label: "Đang mở Doanh thu VietQR..." };
+    }
+    if (presetId === "ADMIN_GO_PLANS") {
+      window.location.assign("/admin?view=plans");
+      return { ok: true, label: "Đang mở 6 Gói cước..." };
+    }
+
     return { ok: false, error: "Chưa hỗ trợ mã thao tác: " + presetId };
   }
 
@@ -1718,15 +2081,47 @@
     }
   }
 
-  async function getCurrentRole() {
-    const path = window.location.pathname;
-    const session = readCurrentSession();
-    if (!session) return "Guest";
-    if (session.systemRole === "ADMIN") return "Admin";
+  const CANONICAL_ROLE_MAP = {
+    OWNER: "Owner",
+    MANAGER: "Manager",
+    CREATOR: "Creator",
+    CLIENT: "Client",
+    ADMIN: "Admin"
+  };
 
-    const scope = path.match(/^\/(workspaces|agency)\/([^/]+)(?:\/|$)/);
-    if (!scope) return null;
-    const [, kind, id] = scope;
+  function readCachedUserRole(userId) {
+    if (!userId) return null;
+    try {
+      const cached = JSON.parse(sessionStorage.getItem("__bh_kit_role_cache__") || "{}");
+      const entry = cached && cached[userId];
+      if (entry && entry.role && Date.now() - (entry.ts || 0) < 10 * 60 * 1000) {
+        return entry.role;
+      }
+    } catch (_) {}
+    try {
+      const wsStore = JSON.parse(localStorage.getItem("workspace-storage") || "{}");
+      const curWs = wsStore && wsStore.state && wsStore.state.currentWorkspace;
+      if (curWs && curWs.myRole && CANONICAL_ROLE_MAP[curWs.myRole] && curWs.workspaceMode !== "PERSONAL") {
+        return CANONICAL_ROLE_MAP[curWs.myRole];
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function writeCachedUserRole(userId, role, isPersonal) {
+    if (!userId || !role) return;
+    try {
+      const cached = JSON.parse(sessionStorage.getItem("__bh_kit_role_cache__") || "{}");
+      if (isPersonal && cached[userId] && cached[userId].role && !cached[userId].isPersonal) {
+        return;
+      }
+      cached[userId] = { role: role, isPersonal: Boolean(isPersonal), ts: Date.now() };
+      sessionStorage.setItem("__bh_kit_role_cache__", JSON.stringify(cached));
+    } catch (_) {}
+  }
+
+  async function fetchScopedRole(kind, id, session) {
+    if (!id || !session) return null;
     try {
       const base = kind === "agency" ? "agencies" : "workspaces";
       const response = await fetch(resolveApiGatewayBase() + "/api/v1/" + base + "/" + encodeURIComponent(id), {
@@ -1736,10 +2131,77 @@
       if (!response.ok) return null;
       const { data } = await response.json();
       if (readCurrentSession()?.user.id !== session.user.id) return null;
-      return { OWNER: "Owner", MANAGER: "Manager", CREATOR: "Creator", CLIENT: "Client" }[data?.myRole] || null;
+      const mapped = CANONICAL_ROLE_MAP[data?.myRole] || null;
+      if (mapped) {
+        writeCachedUserRole(session.user.id, mapped, data?.workspaceMode === "PERSONAL");
+      }
+      return mapped;
     } catch (_) {
       return null;
     }
+  }
+
+  async function getCurrentRole() {
+    const path = window.location.pathname || "";
+    const session = readCurrentSession();
+    if (!session) return "Guest";
+    if (session.systemRole === "ADMIN") return "Admin";
+
+    const scope = path.match(/^\/(workspaces|agency)\/([^/]+)(?:\/|$)/);
+    if (scope) {
+      const [, kind, id] = scope;
+      return await fetchScopedRole(kind, id, session);
+    }
+
+    // Global routes without /workspaces/:id or /agency/:id (e.g., /ai-studio/*, /subscription/plans, /dashboard)
+    const cachedRole = readCachedUserRole(session.user.id);
+    if (cachedRole) return cachedRole;
+
+    const candidateWsIds = [];
+    try {
+      const wsStore = JSON.parse(localStorage.getItem("workspace-storage") || "{}");
+      const storedWsId =
+        wsStore?.state?.currentWorkspaceId || wsStore?.state?.currentWorkspace?.id || "";
+      if (storedWsId && /^[0-9a-fA-F-]{36}$/.test(storedWsId)) {
+        candidateWsIds.push(storedWsId);
+      }
+    } catch (_) {}
+    if (!candidateWsIds.includes(DEFAULT_WORKSPACE_ID)) {
+      candidateWsIds.push(DEFAULT_WORKSPACE_ID);
+    }
+
+    for (const wsId of candidateWsIds) {
+      const wsRole = await fetchScopedRole("workspaces", wsId, session);
+      if (wsRole) return wsRole;
+    }
+
+    let candidateAgencyId = DEFAULT_AGENCY_ID;
+    try {
+      const lsAg = localStorage.getItem("brandhub_current_agency_id");
+      if (lsAg && /^[0-9a-fA-F-]{36}$/.test(lsAg)) candidateAgencyId = lsAg;
+    } catch (_) {}
+    const agRole = await fetchScopedRole("agency", candidateAgencyId, session);
+    if (agRole) return agRole;
+
+    try {
+      const listResp = await fetch(resolveApiGatewayBase() + "/api/v1/workspaces", {
+        headers: { Authorization: "Bearer " + session.accessToken },
+        signal: AbortSignal.timeout(5000)
+      });
+      if (listResp.ok) {
+        const { data } = await listResp.json();
+        const items = Array.isArray(data) ? data : Array.isArray(data?.content) ? data.content : [];
+        const preferred = items.find((w) => w && w.workspaceMode !== "PERSONAL" && CANONICAL_ROLE_MAP[w.myRole]) ||
+          items.find((w) => w && CANONICAL_ROLE_MAP[w.myRole]);
+        if (preferred) {
+          const mapped = CANONICAL_ROLE_MAP[preferred.myRole];
+          writeCachedUserRole(session.user.id, mapped, preferred.workspaceMode === "PERSONAL");
+          return mapped;
+        }
+      }
+    } catch (_) {}
+
+    return null;
   }
 
   function resolveApiGatewayBase() {
@@ -1848,25 +2310,34 @@
   }
 
   window.__BH_CONTENT_KIT__ = {
+    VERSION: KIT_VERSION,
     executePreset: executePreset,
+    ensureEditorStep: ensureEditorStep,
+    isVideoEditorDom: isVideoEditorDom,
+    getCurrentRole: getCurrentRole,
     captureLiveIds: captureLiveIds,
     triggerSoftRefresh: triggerSoftRefresh
   };
 
-  window.addEventListener("__bh_kit_cmd__", async function (ev) {
+  if (typeof window.__BH_KIT_CMD_HANDLER__ === "function") {
+    window.removeEventListener("__bh_kit_cmd__", window.__BH_KIT_CMD_HANDLER__);
+  }
+
+  window.__BH_KIT_CMD_HANDLER__ = async function (ev) {
     const detail = (ev && ev.detail) || {};
     const reqId = detail.reqId;
     const cmd = detail.cmd;
     try {
       let result;
       if (cmd === "PING") {
-        result = { ok: true, ready: true };
+        result = { ok: true, ready: true, version: KIT_VERSION };
       } else if (cmd === "GET_ROLE") {
         result = { ok: true, role: await getCurrentRole() };
       } else if (cmd === "CAPTURE_IDS") {
         result = {
           ok: true,
           ids: captureLiveIds(),
+          isVideoDom: isVideoEditorDom(),
           origin: window.location.origin,
           pathname: window.location.pathname,
           search: window.location.search
@@ -1913,5 +2384,6 @@
         })
       );
     }
-  });
+  };
+  window.addEventListener("__bh_kit_cmd__", window.__BH_KIT_CMD_HANDLER__);
 })();

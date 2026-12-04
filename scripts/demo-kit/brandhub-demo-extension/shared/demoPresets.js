@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.2.0)
+ * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.5.5)
  * 100% Parity with selenium_demo_monitor.py & brandhub_manual_demo_kit.html.
  * Strictly aligned with BrandHub 6 Canonical Roles (Guest, Owner, Manager, Creator, Client, Admin),
  * 4 Social Platforms (Facebook, Instagram, TikTok, Threads), and SePay (VietQR).
@@ -7,9 +7,13 @@
 (function (root) {
   "use strict";
 
+  const KIT_VERSION = "1.5.5";
+
   const DEFAULT_IDS = {
     agency_id: "359a1839-18c7-48e2-8a68-f5f68c3375b6",
     workspace_id: "b47477c4-13ad-44ff-8c49-f73f1837461b",
+    personal_ws_id: "0fadf9bd-5a73-4ec0-9729-efe5767f3684",
+    solo_task_id: "45b2b71d-9201-44f2-8dd4-9098aabf4bbb",
     ws_package_id: "d7e00000-0000-4000-8000-000000000201",
     campaign_id: "d7e00000-0000-4000-8000-000000000301",
     task_id: "c6453698-cf56-38c1-96d2-90ccdd985228",
@@ -177,13 +181,15 @@
     survey_q1: "Bạn quan tâm nhất đến nhóm ngành đào tạo nào tại Trường Đại học FPT năm 2027?",
     survey_q2: "Bạn muốn đặt câu hỏi nào cho giảng viên và sinh viên khóa trên về kỳ thực tập doanh nghiệp OJT học kỳ 6?",
     partner_name: "Chuyên trang Giáo dục - Báo Tuổi Trẻ Online",
-    partner_type: "Báo điện tử",
+    partner_type: "Báo chí",
     partner_contact: "Nhà báo Trần Minh Hoàng",
     partner_email: "doitac@example.test",
     partner_phone: "0900000000",
     partner_website: "https://tuoitre.vn/giao-duc.htm",
     partner_notes:
-      "Phụ trách đăng tải tuyến bài chuyên sâu về chương trình Học bổng Nguyễn Văn Đạo và mô hình thực tập doanh nghiệp OJT mùa tuyển sinh 2027 (SLA duyệt bài 24h)."
+      "Phụ trách đăng tải tuyến bài chuyên sâu về chương trình Học bổng Nguyễn Văn Đạo và mô hình thực tập doanh nghiệp OJT mùa tuyển sinh 2027 (SLA duyệt bài 24h).",
+    video_script_idea:
+      "Giới thiệu bình giữ nhiệt FPTU và không khí trải nghiệm Lab Bán dẫn & Học bổng ĐH FPT 2027 với góc quay cận cảnh sắc nét, nhịp cắt nhanh 3 giây mỗi phân cảnh."
   };
 
   /**
@@ -213,6 +219,7 @@
   ];
 
   const DEMO_LINKS = [
+    { label: "Personal Studio · Clip mở màn Solo", role: "Owner", route: "/workspaces/{personal_ws_id}/editor?taskId={solo_task_id}&step=production" },
     { label: "Gói truyền thông", role: "Owner", route: "/agency/{agency_id}/media-packages" },
     { label: "Chiến dịch tuyển sinh 4 tuần", role: "Manager", route: "/workspaces/{workspace_id}/campaigns" },
     { label: "Công việc và Subtask", role: "Manager", route: "/workspaces/{workspace_id}/tasks" },
@@ -223,10 +230,12 @@
     { label: "Gắn ảnh và nộp phần Media", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={task_id}&step=production" },
     { label: "AI Caption, hashtag và kiểm duyệt", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={task_id}&step=caption" },
     { label: "Kết quả duyệt và lịch sử phiên bản", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={task_id}&step=review" },
-    { label: "Sản xuất video ngắn Tuần 3", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={video_task_id}&step=production" },
+    { label: "Quay & Tư liệu video ngắn Tuần 3", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={video_task_id}&step=production" },
+    { label: "Dựng Video ngắn Tuần 3 (Node & CapCut)", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={video_task_id}&step=editing" },
     { label: "Caption và hashtag video ngắn", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={video_task_id}&step=caption" },
     { label: "Video Space của công việc", role: "Creator", route: "/workspaces/{workspace_id}/tasks/{video_task_id}/video?subtab=create" },
     { label: "Duyệt bài Tuần 3 · Tầng Agency", role: "Manager", route: "/workspaces/{workspace_id}/task-approvals?task={task_id}" },
+    { label: "Duyệt bài Tuần 3 · Cổng Khách hàng (/portal)", role: "Client", route: "/workspaces/{workspace_id}/portal" },
     { label: "Duyệt bài Tuần 3 · Điền góp ý trả Caption", role: "Client", route: "/workspaces/{workspace_id}/task-approvals?task={task_id}" },
     { label: "Kết nối bốn nền tảng xuất bản", role: "Manager", route: "/workspaces/{workspace_id}/social-accounts" },
     { label: "Xuất bản bài ảnh Tuần 3", role: "Manager", route: "/workspaces/{workspace_id}/posts/{post_id}" },
@@ -240,16 +249,30 @@
 
   /**
    * Lộ trình chuẩn 2 máy (B0 Video Async Kickoff -> B1..B12 -> Show Video Published)
+   * Hỗ trợ đầy đủ cả 5 bước Video Editor (brief, production, editing, caption, review)
+   * và 4 bước Image Post Editor (brief, production, caption, review).
    */
-  function getEditorStepKey(search) {
-    const params = new URLSearchParams(String(search || ""));
+  function getEditorStepKey(searchParams) {
+    const params =
+      searchParams && typeof searchParams.get === "function"
+        ? searchParams
+        : new URLSearchParams(String(searchParams || ""));
     const sec = params.get("section") || "";
     if (sec === "POST.BRIEF" || sec === "VIDEO.SCRIPT" || sec === "SHORT_VIDEO.SCRIPT") return "brief";
-    if (sec === "POST.MEDIA" || sec === "VIDEO.SHOOT" || sec === "VIDEO.EDIT") return "production";
+    if (sec === "VIDEO.EDIT" || params.get("tool") === "timeline") return "editing";
+    if (sec === "POST.MEDIA" || sec === "VIDEO.SHOOT") return "production";
     if (sec === "POST.CAPTION" || sec === "VIDEO.CAPTION") return "caption";
     if (sec === "POST.CHANNELS" || sec === "VIDEO.CHANNELS") return "review";
     const step = params.get("step") || "";
-    if (step === "brief" || step === "production" || step === "caption" || step === "review") return step;
+    if (
+      step === "brief" ||
+      step === "production" ||
+      step === "editing" ||
+      step === "caption" ||
+      step === "review"
+    ) {
+      return step;
+    }
     if (params.get("trendId")) return "caption";
     return "brief";
   }
@@ -264,7 +287,7 @@
   /**
    * Nhận diện ngữ cảnh màn hình từ pathname + search để hiển thị ĐÚNG các nút cần thiết nhất (Zero-Clutter, Zero-Truncate).
    */
-  function screenForRoute(pathname, search, ids) {
+  function screenForRoute(pathname, search, ids, extraOpts) {
     const p = String(pathname || "");
     const q = String(search || "");
 
@@ -296,7 +319,7 @@
       return {
         stepBadge: "B2",
         screenTitle: "Chiến dịch 4 tuần",
-        roleHint: "Manager",
+        roleHint: "Owner · Manager",
         actions: [
           { id: "AD_HOC_OUT_OF_SCOPE", label: "Điền việc phát sinh ngoài gói", sub: "Bước 2 -> xác nhận -> điền 3 trường", primary: true }
         ],
@@ -312,9 +335,13 @@
       return {
         stepBadge: "Q&A",
         screenTitle: "Thiết kế Khảo sát",
-        roleHint: "Creator",
+        roleHint: "Owner · Manager · Creator",
         actions: [
           { id: "AD_HOC_SURVEY", label: "Điền Khảo sát Lab Bán dẫn", sub: "Tiêu đề, lời giới thiệu & câu hỏi", primary: true }
+        ],
+        copyChips: [
+          { label: "Tiêu đề Khảo sát", valueKey: "survey_title" },
+          { label: "Lời giới thiệu", valueKey: "survey_intro" }
         ]
       };
     }
@@ -323,7 +350,7 @@
       return {
         stepBadge: "B3",
         screenTitle: "Công việc & Subtask",
-        roleHint: "Manager · Creator",
+        roleHint: "Owner · Manager · Creator",
         actions: [
           { id: "B4_SUBTASK_NOTE", label: "Điền Mô tả & Tiêu chí Subtask", sub: "Tự mở Subtask Viết content & điền 2 ô", primary: true },
           { id: "AD_HOC_QUICK_TASK", label: "Điền Tạo nhanh Công việc", sub: "Bài đăng Ảnh, 3 kênh, lịch xe Open Day" }
@@ -339,9 +366,10 @@
       return {
         stepBadge: "B0 · Video",
         screenTitle: "Dựng video",
-        roleHint: "Creator",
+        roleHint: "Owner · Manager · Creator",
         actions: [
-          { id: "VIDEO_AUTO_EDIT_PROMPT", label: "Điền lệnh Auto-Edit Hiệu ứng", sub: "Điền câu lệnh dựng Reels 9:16", primary: true }
+          { id: "VIDEO_AUTO_EDIT_PROMPT", label: "Điền lệnh Auto-Edit Hiệu ứng", sub: "Điền câu lệnh dựng Reels 9:16", primary: true },
+          { id: "VIDEO_SWITCH_SUBTAB", label: "Đổi Edit video ↔ Tạo video", sub: "Chuyển giữa CapCut Timeline & Tạo video AI" }
         ],
         copyChips: [
           { label: "Lệnh Auto-Edit", valueKey: "video_auto_edit_prompt" },
@@ -354,7 +382,7 @@
       return {
         stepBadge: "B4 · Studio",
         screenTitle: "Avatar & Ghép sản phẩm",
-        roleHint: "Creator",
+        roleHint: "Owner · Manager · Creator",
         actions: [
           { id: "STUDIO_CREATE_AVATAR", label: "Tạo Avatar AI (Người mẫu K23)", sub: "Mở khung Tạo người mẫu -> điền mô tả Ambassador K23", primary: true },
           { id: "STUDIO_AD_COMPOSER_FPTU", label: "Ghép sản phẩm 4:5 (Bình FPTU)", sub: "Tab Ghép sản phẩm -> 4:5 Feed -> điền prompt chuẩn" },
@@ -371,7 +399,7 @@
       return {
         stepBadge: "B4 · Avatar",
         screenTitle: "Đại sứ AI Thương hiệu",
-        roleHint: "Creator",
+        roleHint: "Owner · Manager · Creator",
         actions: [
           { id: "AMBASSADOR_CREATE_MODAL", label: "Tạo Đại sứ AI K23 (InstantID)", sub: "Mở hộp Tạo đại sứ & điền thông tin K23", primary: true }
         ],
@@ -386,24 +414,72 @@
     if (/\/workspaces\/[^/]+\/editor/.test(p)) {
       const editorStep = getEditorStepKey(q);
       const taskParams = new URLSearchParams(q);
-      const taskId = taskParams.get("taskId") || taskParams.get("task");
-      const isVideoTask = taskId === (ids?.video_task_id || DEFAULT_IDS.video_task_id) ||
+      const taskId = taskParams.get("taskId") || taskParams.get("task") || "";
+      const videoTaskId = (ids && ids.video_task_id) || DEFAULT_IDS.video_task_id;
+      const soloTaskId = (ids && ids.solo_task_id) || DEFAULT_IDS.solo_task_id;
+      const personalWsId = (ids && ids.personal_ws_id) || DEFAULT_IDS.personal_ws_id;
+      const isVideoDom = Boolean((extraOpts && extraOpts.isVideoDom) || (ids && ids.isVideoDom));
+      const isVideoTask =
+        isVideoDom ||
+        taskId === videoTaskId ||
+        taskId === soloTaskId ||
+        (p.includes("/workspaces/" + personalWsId + "/editor") && Boolean(taskId)) ||
+        editorStep === "editing" ||
+        taskParams.get("tool") === "timeline" ||
+        taskParams.get("media") === "video" ||
         /^(VIDEO|SHORT_VIDEO)\./.test(taskParams.get("section") || "");
+
       if (isVideoTask) {
-        const videoActions =
-          editorStep === "caption"
-            ? [
-                { id: "VIDEO_CAPTION_FULL", label: "Điền Caption Video + 6 Hashtags", sub: "Điền VIDEO.CAPTION + gắn đủ 6 thẻ chiến dịch", primary: true },
-                { id: "EDITOR_GO_PRODUCTION", label: "Quay lại Sản xuất Video", sub: "Xem Cảnh 1/Cảnh 2 & trạng thái Video Space" }
-              ]
-            : editorStep === "production" ? [
-                { id: "VIDEO_AUTO_EDIT_PROMPT", label: "Điền lệnh Auto-Edit Hiệu ứng", sub: "Điền câu lệnh dựng hiệu ứng trong Video Space", primary: true },
-                { id: "VIDEO_CAPTION_FULL", label: "Điền Caption Video + 6 Hashtags", sub: "Mở phần Caption Video và điền nội dung cùng 6 thẻ" }
-              ] : [];
+        let videoStepTitle = "1. Ý tưởng & Kịch bản Video";
+        let videoBadge = "B0 · Bước 1";
+        let videoActions = [];
+
+        if (editorStep === "brief") {
+          videoBadge = "B0 · Bước 1";
+          videoStepTitle = "1. Ý tưởng & Kịch bản Video";
+          videoActions = [
+            { id: "VIDEO_BRIEF_SCRIPT", label: "Điền/Kiểm tra Kịch bản Video", sub: "Kiểm tra phân cảnh VIDEO.SCRIPT hoặc sang Bước 2 nếu đã duyệt", primary: true },
+            { id: "EDITOR_GO_PRODUCTION", label: "Sang Bước 2: Quay & Tư liệu →", sub: "Chuyển sang khung Quay cảnh & Shoot-to-Publish" },
+            { id: "EDITOR_GO_EDITING", label: "Sang Bước 3: Dựng Video →", sub: "Mở trình dựng Node-Flow & CapCut Timeline" }
+          ];
+        } else if (editorStep === "production") {
+          videoBadge = "B0 · Bước 2";
+          videoStepTitle = "2. Quay & Tư liệu";
+          videoActions = [
+            { id: "VIDEO_SHOOT_TO_PUBLISH", label: "Shoot-to-Publish · Làm hết", sub: "Cuộn tới khung Quay phân cảnh & nút Làm hết", primary: true },
+            { id: "EDITOR_GO_EDITING", label: "Sang bước Dựng Video (Node & CapCut) →", sub: "Chuyển sang Bước 3 · Dựng Video đa lớp" },
+            { id: "EDITOR_GO_CAPTION", label: "Sang Bước 4: Caption & xem trước →", sub: "Chuyển tới phần VIDEO.CAPTION & 6 Hashtags" }
+          ];
+        } else if (editorStep === "editing") {
+          videoBadge = "B0 · Bước 3";
+          videoStepTitle = "3. Dựng Video (Node & CapCut)";
+          videoActions = [
+            { id: "VIDEO_AUTO_EDIT_PROMPT", label: "Điền lệnh Auto-Edit Hiệu ứng", sub: "Điền câu lệnh dựng Reels 9:16 vào Video Space", primary: true },
+            { id: "VIDEO_SWITCH_SUBTAB", label: "Đổi Edit video ↔ Tạo video", sub: "Chuyển giữa Edit video (CapCut) & Tạo video (Node-Flow)" },
+            { id: "EDITOR_GO_CAPTION", label: "Sang Bước 4: Caption & xem trước →", sub: "Đi tới phần soạn Caption Video & 6 Hashtags" }
+          ];
+        } else if (editorStep === "caption") {
+          videoBadge = "B0 · Bước 4";
+          videoStepTitle = "4. Caption & Xem trước Video";
+          videoActions = [
+            { id: "VIDEO_CAPTION_FULL", label: "Điền Caption Video + 6 Hashtags", sub: "Điền VIDEO.CAPTION + gắn đủ 6 thẻ chiến dịch", primary: true },
+            { id: "EDITOR_SUBMIT_CAPTION", label: "Lưu & Nộp Caption → Bước 5", sub: "Lưu & Nộp phần VIDEO.CAPTION -> sang Duyệt & Đăng" },
+            { id: "EDITOR_GO_EDITING", label: "Quay lại Bước 3: Dựng Video", sub: "Mở lại trình dựng Edit video & Tạo video" }
+          ];
+        } else {
+          videoBadge = "B0 · Bước 5";
+          videoStepTitle = "5. Duyệt & Đăng Video";
+          videoActions = [
+            { id: "B8_INTERNAL_APPROVE", label: "Tự duyệt nhanh / Duyệt nội bộ", sub: "Bấm Tự duyệt Solo hoặc duyệt nội bộ & đồng bộ", primary: true },
+            { id: "EDITOR_SYNC_REVIEW", label: "Đồng bộ trạng thái duyệt ↻", sub: "Cập nhật kết quả xuất bản mới nhất không cần F5" },
+            { id: "EDITOR_GO_CAPTION", label: "Quay lại Bước 4: Sửa Caption", sub: "Chuyển về tab Caption & xem trước" }
+          ];
+        }
+
         return {
-          stepBadge: editorStep === "caption" ? "B0 · Caption" : "B0 · Video",
-          screenTitle: "Task Video Đa nền tảng",
-          roleHint: "Creator",
+          stepBadge: videoBadge,
+          screenTitle: videoStepTitle,
+          roleHint: "Owner · Manager · Creator",
           actions: videoActions,
           copyChips: [
             { label: "Lệnh Auto-Edit", valueKey: "video_auto_edit_prompt" },
@@ -417,9 +493,9 @@
         return {
           stepBadge: "B4 · Bước 1",
           screenTitle: "1. Brief & Nghiên cứu",
-          roleHint: "Creator",
+          roleHint: "Owner · Manager · Creator",
           actions: [
-            { id: "B6_BRIEF_SECTION", label: "Điền Brief (hoặc sang Bước 2)", sub: "Điền POST.BRIEF nếu mở khóa; nếu đã duyệt -> sang Sản xuất", primary: true },
+            { id: "B6_BRIEF_SECTION", label: "Điền Brief (hoặc sang Bước 2)", sub: "Điền POST.BRIEF & nguồn tham khảo; nếu đã duyệt -> sang Sản xuất", primary: true },
             { id: "EDITOR_GO_PRODUCTION", label: "Sang Bước 2: Sản xuất Ảnh →", sub: "Mở không gian Ảnh & Ambassador trong bài Tuần 3" },
             { id: "EDITOR_OPEN_STUDIO_IMAGE", label: "Mở Studio Ảnh (Gắn sẵn Task) ↗", sub: "Tạo Avatar K23 & Ghép bình FPTU 4:5 Feed" },
             { id: "EDITOR_GO_CAPTION", label: "Sang Bước 3: Soạn AI Caption →", sub: "Đi thẳng tới bước Caption & kiểm duyệt PhoBERT" }
@@ -436,10 +512,10 @@
         return {
           stepBadge: "B4 · Bước 2",
           screenTitle: "2. Sản xuất Ảnh & Avatar",
-          roleHint: "Creator",
+          roleHint: "Owner · Manager · Creator",
           actions: [
-            { id: "STUDIO_CREATE_AVATAR", label: "Tạo Avatar AI (Người mẫu K23)", sub: "Mở Studio nhúng -> Tạo người mẫu K23", primary: true },
-            { id: "STUDIO_AD_COMPOSER_FPTU", label: "Ghép sản phẩm 4:5 (Bình FPTU)", sub: "Chọn tỷ lệ 4:5 Feed & điền prompt chuẩn FPTU" },
+            { id: "STUDIO_CREATE_AVATAR", label: "Tạo Avatar AI (Người mẫu K23)", sub: "Tự mở Tạo ảnh bằng AI -> Tạo người mẫu K23", primary: true },
+            { id: "STUDIO_AD_COMPOSER_FPTU", label: "Ghép sản phẩm 4:5 (Bình FPTU)", sub: "Tự mở Ghép sản phẩm -> chọn 4:5 Feed & điền prompt FPTU" },
             { id: "EDITOR_SUBMIT_MEDIA", label: "Lưu & Nộp Media → Bước 3", sub: "Gắn ảnh (nếu có), Lưu & Nộp POST.MEDIA -> sang Caption" },
             { id: "EDITOR_OPEN_STUDIO_IMAGE", label: "Mở Studio Ảnh toàn màn hình ↗", sub: "Mở Phòng sáng tạo Ảnh rộng (đã gắn sẵn Task Tuần 3)" }
           ],
@@ -455,9 +531,10 @@
         return {
           stepBadge: "B9 · Bước 4",
           screenTitle: "4. Duyệt & Đăng",
-          roleHint: "Creator · Manager",
+          roleHint: "Owner · Manager · Creator",
           actions: [
             { id: "EDITOR_SYNC_REVIEW", label: "Đồng bộ kết quả duyệt 2 tầng ↻", sub: "Cập nhật huy hiệu FINISHED & 5/5 Subtask không cần F5", primary: true },
+            { id: "B8_INTERNAL_APPROVE", label: "Tự duyệt nhanh / Duyệt nội bộ", sub: "Bấm Tự duyệt Solo (Personal Studio) hoặc duyệt phần chờ" },
             { id: "EDITOR_OPEN_DIFF", label: "Mở Lịch sử & Diff v1 ↔ v2", sub: "So sánh thay đổi từng từ trước Hội đồng" },
             { id: "EDITOR_GO_CAPTION", label: "Quay lại Bước 3: Sửa Caption", sub: "Chuyển sang tab Caption & xem trước" }
           ],
@@ -471,7 +548,7 @@
       return {
         stepBadge: "B5 · Bước 3",
         screenTitle: "3. Caption & Kiểm duyệt",
-        roleHint: "Creator",
+        roleHint: "Owner · Manager · Creator",
         actions: [
           { id: "B4_AI_CAPTION_FORM", label: "Điền AI Caption (3 phương án)", sub: "4 tùy chọn + Chủ đề Workshop", primary: true },
           { id: "B5_VIOLATION_TEXT", label: "Câu vi phạm (Test FR 3.6.33)", sub: "Kích hoạt cảnh báo an toàn cộng đồng" },
@@ -490,13 +567,14 @@
       };
     }
 
-    if (/\/workspaces\/[^/]+\/task-approvals/.test(p)) {
+    if (/^\/workspaces\/[^/]+\/(task-approvals|portal)/.test(p)) {
+      const isPortal = /\/portal(?:\/|$)/.test(p);
       return {
         stepBadge: "B6–B9",
-        screenTitle: "Phê duyệt 2 tầng",
-        roleHint: "Manager · Client",
+        screenTitle: isPortal ? "Cổng Nghiệm thu Khách hàng" : "Phê duyệt 2 tầng",
+        roleHint: "Owner · Manager · Client",
         actions: [
-          { id: "B7_CLIENT_RETURN", label: "Điền góp ý trả Caption", sub: "Yêu cầu bổ sung Học bổng 2027 & OJT", primary: true },
+          { id: "B9_CLIENT_RETURN_MODAL", label: "Điền góp ý trả Caption", sub: "Yêu cầu bổ sung Học bổng 2027 & OJT", primary: true },
           { id: "B7_MANAGER_UNLOCK_V2", label: "Mở khóa sửa Caption v2", sub: "Mở lại phần Caption cho Creator sau khi Client trả bài" }
         ],
         copyChips: [
@@ -522,8 +600,27 @@
         screenTitle: "Đối tác Báo chí & KOL",
         roleHint: "Owner",
         actions: [
-          { id: "AD_HOC_PARTNER", label: "Điền Báo Tuổi Trẻ Online", sub: "Báo điện tử + 6 thông tin liên hệ", primary: true }
+          { id: "AD_HOC_PARTNER", label: "Điền Báo Tuổi Trẻ Online", sub: "Báo chí + 6 thông tin liên hệ", primary: true }
         ]
+      };
+    }
+
+    if (/^\/admin(?:\/|$)/.test(p)) {
+      const isModeration = q.includes("view=moderation");
+      return {
+        stepBadge: isModeration ? "B12" : "Admin",
+        screenTitle: isModeration ? "Hàng đợi Kiểm duyệt" : "Quản trị Hệ thống",
+        roleHint: "Admin",
+        actions: isModeration
+          ? [
+              { id: "ADMIN_SYNC_DASHBOARD", label: "Đồng bộ Hàng đợi Kiểm duyệt ↻", sub: "Cập nhật bài chờ kiểm duyệt mới nhất không cần F5", primary: true },
+              { id: "ADMIN_GO_REVENUE", label: "Mở Doanh thu & Giao dịch VietQR →", sub: "Chuyển sang bảng đối soát SePay VietQR" }
+            ]
+          : [
+              { id: "ADMIN_SYNC_DASHBOARD", label: "Đồng bộ Doanh thu VietQR ↻", sub: "Cập nhật giao dịch SePay 2.000đ mới nhất không cần F5", primary: true },
+              { id: "ADMIN_GO_MODERATION", label: "Mở Hàng đợi Kiểm duyệt (B12) →", sub: "Chuyển sang màn hình Kiểm duyệt an toàn nội dung" },
+              { id: "ADMIN_GO_PLANS", label: "Xem Quản trị 6 Gói cước →", sub: "Mở bảng cấu hình 6 gói thuê bao hệ thống" }
+            ]
       };
     }
 
@@ -536,14 +633,15 @@
   }
 
   const actionRoles = {
-    B4_SUBTASK_NOTE: ["Manager", "Creator"],
-    AD_HOC_QUICK_TASK: ["Manager"],
+    B4_SUBTASK_NOTE: ["Owner", "Manager", "Creator"],
+    AD_HOC_QUICK_TASK: ["Owner", "Manager"],
+    B9_CLIENT_RETURN_MODAL: ["Client"],
     B7_CLIENT_RETURN: ["Client"],
-    B7_MANAGER_UNLOCK_V2: ["Manager"]
+    B7_MANAGER_UNLOCK_V2: ["Owner", "Manager"]
   };
 
-  function matchScreenContext(pathname, search, role, ids) {
-    const screen = screenForRoute(pathname, search, ids);
+  function matchScreenContext(pathname, search, role, ids, extraOpts) {
+    const screen = screenForRoute(pathname, search, ids, extraOpts);
     const isLogin = screen.stepBadge === "Login";
     const roleMatches = screen.roleHint.split(" · ").includes(role);
     const actions = screen.actions.filter((action) =>
@@ -555,7 +653,7 @@
     return {
       ...screen,
       stepBadge: isLogin ? "Login" : role || "Kit",
-      roleHint: role || "Chưa xác định",
+      roleHint: role || "Đang đồng bộ...",
       role: role || null,
       actions,
       copyChips
@@ -563,6 +661,7 @@
   }
 
   root.__BH_DEMO_PRESETS__ = {
+    VERSION: KIT_VERSION,
     DEFAULT_IDS: DEFAULT_IDS,
     TEXTS: TEXTS,
     QA_LINKS: QA_LINKS,
