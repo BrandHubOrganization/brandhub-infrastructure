@@ -7,8 +7,8 @@ Bộ Kit dành cho hai máy trình chiếu BrandHub. Chạy file khởi động 
 | A | A1 | Brave | Manager |
 | A | A2 | Chrome | Owner |
 | A | A3 | Edge | Admin |
-| B | B1 | Brave | Creator trong Agency, Owner trong Personal Studio |
-| B | B2 | Chrome | Client |
+| B | B1 | Chrome | Creator trong Agency, Owner trong Personal Studio |
+| B | B2 | Edge | Client |
 
 ## Cài hoặc cập nhật
 
@@ -24,8 +24,8 @@ Chrome dùng trang `chrome://extensions`, Brave dùng `brave://extensions`, Edge
 - Máy A, Chrome **Owner**. Mở Gói truyền thông và thử **Điền Gói Thạc sĩ FPT (85M)** đến bước hiện dữ liệu trong form.
 - Máy A, Brave **Manager**. Mở Công việc và bấm **Điền Mô tả & Tiêu chí Subtask**. Kiểm tra Kit mở đúng **Viết content** của bài Tuần 3 và điền đủ **Mô tả** và **Tiêu chí**.
 - Máy A, Edge **Admin**. Kiểm tra tab **Dữ liệu**. Chỉ dùng **Reset riêng bài Tuần 3** khi đến lúc bắt đầu buổi tập.
-- Máy B, Brave **Creator**. Mở Caption của bài Tuần 3 và thử **Điền AI Caption (3 phương án)** đến bước thấy dữ liệu được điền. Khi chuyển sang Personal Studio, mở thẳng task **Clip mở màn** từ tab đã ghim và kiểm tra vai trò **Owner**.
-- Máy B, Chrome **Client**. Kiểm tra **Điền góp ý trả Caption** trên bài có Caption đang chờ Client duyệt. Dừng ở hộp góp ý trước khi xác nhận trả lại.
+- Máy B, Chrome **Creator** & **Owner (Personal Studio)**. Đã mở sẵn tab Sản xuất của **Clip mở màn** (Personal Studio), Studio ảnh, Sản xuất bài ảnh Tuần 3, Caption bài ảnh Tuần 3 và Lịch nội dung (`/calendar`). Kiểm tra **Điền AI Caption (3 phương án)** đến bước thấy dữ liệu được điền, và kiểm tra vai trò **Owner** ở tab Personal Studio.
+- Máy B, Edge **Client**. Đã mở sẵn Duyệt bài Client, Cổng Khách hàng (`/portal`) và Thư viện (`/library`). Kiểm tra **Điền góp ý trả Caption** trên bài có Caption đang chờ Client duyệt. Dừng ở hộp góp ý trước khi xác nhận trả lại.
 
 Khi kiểm tra việc điền mẫu, đóng bản nháp sau khi đối chiếu. Đăng và thanh toán được thực hiện ở lượt trình chiếu theo kịch bản của team.
 
