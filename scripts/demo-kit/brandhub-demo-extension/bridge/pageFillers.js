@@ -2239,18 +2239,39 @@
 
   async function prepareSoloDemo(session) {
     const title = "Personal Studio · Clip mở màn";
-    const description = "Giới thiệu bình giữ nhiệt FPTU. Video quay cận logo, thân bình và thao tác mở nắp.";
+    const legacyDescription = "Giới thiệu bình giữ nhiệt FPTU. Video quay cận logo, thân bình và thao tác mở nắp.";
+    const description =
+      "Video ngắn 9:16 giới thiệu sản phẩm Nước uống tinh khiết FPT & bình nước thương hiệu Đại học FPT " +
+      "(FPT University - FPTU). Nội dung khắc họa thiết kế nhận diện sắc cam - xanh đặc trưng của FPT, " +
+      "logo FPT rõ nét trên thân chai/bình, nắp vặn chắc chắn, gọn nhẹ đồng hành cùng sinh viên FPTU từ " +
+      "giảng đường, phòng Lab AI - Vi mạch bán dẫn đến ngày hội Open Day trải nghiệm campus. Yêu cầu AI " +
+      "dựng chữ nhấn tiếng Việt ngắn gọn đúng tinh thần năng động FPT và tạo caption tự nhiên ('mình - bạn'), " +
+      "có câu hỏi gợi tương tác cuối bài kèm bộ hashtag chuẩn: #FPT #NuocFPT #DaiHocFPT #FPTUniversity #SinhVienFPT.";
+    const idea =
+      "Ý tưởng chủ đạo: Review & giới thiệu Nước uống tinh khiết FPT / bình nước thương hiệu Đại học FPT " +
+      "(FPT University - FPTU) gắn liền với nhịp sống sinh viên công nghệ.\n" +
+      "• Sản phẩm & nhận diện: Chai nước tinh khiết FPT / bình nước FPTU mang logo FPT nổi bật, sắc cam " +
+      "năng động kết hợp nhãn xanh thanh mát, thiết kế cầm vừa tay, nắp mở tiện lợi khi di chuyển giữa " +
+      "các tòa nhà giảng đường.\n" +
+      "• Thông điệp trọng tâm: Tiếp thêm sự tỉnh táo, sảng khoái cho sinh viên và học sinh THPT tham quan " +
+      "campus Đại học FPT trong giờ học dự án, thực hành Lab AI - Vi mạch bán dẫn và hoạt động CLB.\n" +
+      "• Yêu cầu dựng AI & chữ nhấn (Text Overlay): Giữ nhịp cắt gãy gọn theo chuyển động cầm chai/bình " +
+      "nước FPT, cân sáng trong trẻo, chèn cụm chữ nhấn tiếng Việt ngắn gọn mang tinh thần FPTU " +
+      "(ví dụ: 'Nước FPT mát lành', 'Chuẩn năng lượng sinh viên FPTU', 'Đồng hành tại Đại học FPT').\n" +
+      "• Định hướng Caption & Hashtag: Giọng văn trẻ trung, chân thật ('mình - bạn'), bám sát hình ảnh " +
+      "chai/bình nước FPT thực tế trong video kết hợp bối cảnh Đại học FPT, kết bài bằng một câu hỏi " +
+      "gần gũi gợi bình luận. Hashtag ưu tiên: #FPT #NuocFPT #DaiHocFPT #FPTUniversity #SinhVienFPT.";
     const shots = [
-      ["Giới thiệu", "Giơ bình trước máy, giữ logo hướng về ống kính."],
-      ["Logo FPTU", "Quay cận logo, giữ khung hình đứng yên."],
-      ["Chi tiết sản phẩm", "Xoay bình nhẹ để thấy nắp và thân bình."],
-      ["Thao tác", "Mở nắp bình, giữ tay và bình trong khung."],
-      ["Bối cảnh demo", "Đặt bình cạnh bảng tên hoặc laptop BrandHub, tránh quay thông tin riêng."],
-      ["Kết", "Cầm bình trở lại, nhìn vào ống kính và mỉm cười."]
+      ["Mở màn cận cảnh Nước FPT", "Đặt chai nước tinh khiết FPT / bình nước FPTU vào khung dọc 9:16 dưới ánh sáng tự nhiên, thấy rõ cụm logo FPT nổi bật."],
+      ["Cận cảnh logo & nhãn FPT", "Lia máy cận vào nhãn thương hiệu Nước FPT và sắc cam nhận diện Đại học FPT (FPT University) sắc nét trên thân chai."],
+      ["Thiết kế thân chai gọn nhẹ", "Xoay nhẹ thân chai/bình nước FPT trên tay để thấy độ trong trẻo, form cầm chắc chắn dễ bỏ balo đi học tại campus FPTU."],
+      ["Thao tác mở nắp tiện lợi", "Mở nắp chai/bình nước FPT nhẹ nhàng bằng một tay ngay tại bàn học / phòng Lab công nghệ, thể hiện sự tiện dụng."],
+      ["Trải nghiệm thưởng thức mát lành", "Nâng chai nước FPT thưởng thức sảng khoái tiếp năng lượng giữa giờ học dự án tại giảng đường Đại học FPT."],
+      ["Khung kết thương hiệu FPTU", "Đặt Nước FPT cạnh laptop và tài liệu sinh viên FPTU, giữ khung ổn định cho chữ nhấn kết màn và lời chào tương tác."]
     ];
-    const scenes = shots.map(([scene, description], i) => ({
+    const scenes = shots.map(([scene, sceneDesc], i) => ({
       sceneId: "61d95529-6c20-4baf-9ef3-478b25f9ea0" + (i + 1),
-      scene, description, time: (i * 3) + "-" + ((i + 1) * 3) + "s"
+      scene, description: sceneDesc, time: (i * 3) + "–" + ((i + 1) * 3) + "s"
     }));
     const api = (path, method, body) => {
       if (readCurrentSession()?.user.id !== session.user.id) throw new Error("Phiên BrandHub đã đổi tài khoản.");
@@ -2266,7 +2287,9 @@
     const tasks = root + "/tasks";
     const query = new URLSearchParams({ search: title, type: "SHORT_VIDEO", size: "50" });
     const page = await api(tasks + "?" + query);
-    const candidates = page.content.filter(task => task.name === title && task.description === description);
+    const candidates = page.content.filter(task =>
+      task.name === title && [description, legacyDescription].includes(task.description)
+    );
     let task;
     for (const candidate of candidates) {
       if (!["TODO", "IN_PROGRESS"].includes(candidate.status) || candidate.publishDate) continue;
@@ -2293,7 +2316,7 @@
     if (!section) throw new Error("Task thiếu mục Ý tưởng & Kịch bản.");
     if (!section.content?.scenes?.length) {
       section = await api(sectionsPath + "/" + encodeURIComponent(section.key), "PATCH", {
-        content: { ...section.content, idea: description, scenes }, expectedRevision: section.revision
+        content: { ...section.content, idea, scenes }, expectedRevision: section.revision
       });
     }
     if (!scenes.every((scene, i) => section.content?.scenes?.[i]?.sceneId === scene.sceneId) ||
