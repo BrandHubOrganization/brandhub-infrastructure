@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.5.8)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.5.9)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.5.8";
+  const KIT_VERSION = "1.5.9";
   if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
   window.__BH_KIT_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
@@ -2364,16 +2364,13 @@
       "chai/bình nước FPT thực tế trong video kết hợp bối cảnh Đại học FPT, kết bài bằng một câu hỏi " +
       "gần gũi gợi bình luận. Hashtag ưu tiên: #FPT #NuocFPT #DaiHocFPT #FPTUniversity #SinhVienFPT.";
     const shots = [
-      ["Mở màn cận cảnh Nước FPT", "Đặt chai nước tinh khiết FPT / bình nước FPTU vào khung dọc 9:16 dưới ánh sáng tự nhiên, thấy rõ cụm logo FPT nổi bật."],
-      ["Cận cảnh logo & nhãn FPT", "Lia máy cận vào nhãn thương hiệu Nước FPT và sắc cam nhận diện Đại học FPT (FPT University) sắc nét trên thân chai."],
-      ["Thiết kế thân chai gọn nhẹ", "Xoay nhẹ thân chai/bình nước FPT trên tay để thấy độ trong trẻo, form cầm chắc chắn dễ bỏ balo đi học tại campus FPTU."],
-      ["Thao tác mở nắp tiện lợi", "Mở nắp chai/bình nước FPT nhẹ nhàng bằng một tay ngay tại bàn học / phòng Lab công nghệ, thể hiện sự tiện dụng."],
-      ["Trải nghiệm thưởng thức mát lành", "Nâng chai nước FPT thưởng thức sảng khoái tiếp năng lượng giữa giờ học dự án tại giảng đường Đại học FPT."],
-      ["Khung kết thương hiệu FPTU", "Đặt Nước FPT cạnh laptop và tài liệu sinh viên FPTU, giữ khung ổn định cho chữ nhấn kết màn và lời chào tương tác."]
+      ["Mở màn & Nhận diện Nước FPT", "Đặt chai nước tinh khiết FPT / bình nước FPTU vào khung dọc 9:16 dưới ánh sáng tự nhiên, lia cận cụm logo FPT và sắc cam nhận diện Đại học FPT (FPT University) sắc nét."],
+      ["Thao tác mở nắp & Trải nghiệm thực tế", "Xoay nhẹ thân chai gọn nhẹ rồi mở nắp bằng một tay ngay tại bàn học / phòng Lab công nghệ, thể hiện sự tiện dụng đồng hành cùng sinh viên FPTU."],
+      ["Thưởng thức mát lành & Khung kết FPTU", "Thưởng thức sảng khoái tiếp năng lượng và đặt Nước FPT cạnh laptop sinh viên FPTU, giữ khung ổn định cho chữ nhấn kết màn và lời chào tương tác."]
     ];
     const scenes = shots.map(([scene, sceneDesc], i) => ({
       sceneId: "61d95529-6c20-4baf-9ef3-478b25f9ea0" + (i + 1),
-      scene, description: sceneDesc, time: (i * 3) + "–" + ((i + 1) * 3) + "s"
+      scene, description: sceneDesc, time: (i * 7) + "–" + ((i + 1) * 7) + "s"
     }));
     const api = (path, method, body) => {
       if (readCurrentSession()?.user.id !== session.user.id) throw new Error("Phiên BrandHub đã đổi tài khoản.");
@@ -2408,7 +2405,9 @@
     if (!task) {
       task = await api(tasks + "/standalone", "POST", {
         title, description, type: "SHORT_VIDEO", assigneeId: session.user.id,
-        requiresClientApproval: false, targetPlatforms: ["FACEBOOK"], platformPlacements: { FACEBOOK: ["REELS"] }
+        requiresClientApproval: false,
+        targetPlatforms: ["FACEBOOK", "INSTAGRAM", "TIKTOK", "THREADS"],
+        platformPlacements: { FACEBOOK: ["REELS"], INSTAGRAM: ["REELS"], TIKTOK: ["REELS"], THREADS: ["FEED"] }
       });
     }
     const taskPath = tasks + "/" + encodeURIComponent(task.id);
