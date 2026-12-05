@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.5.9)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.0)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.5.9";
+  const KIT_VERSION = "1.6.0";
   if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
   window.__BH_KIT_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
@@ -2366,7 +2366,7 @@
     const shots = [
       ["Mở màn & Nhận diện Nước FPT", "Đặt chai nước tinh khiết FPT / bình nước FPTU vào khung dọc 9:16 dưới ánh sáng tự nhiên, lia cận cụm logo FPT và sắc cam nhận diện Đại học FPT (FPT University) sắc nét."],
       ["Thao tác mở nắp & Trải nghiệm thực tế", "Xoay nhẹ thân chai gọn nhẹ rồi mở nắp bằng một tay ngay tại bàn học / phòng Lab công nghệ, thể hiện sự tiện dụng đồng hành cùng sinh viên FPTU."],
-      ["Thưởng thức mát lành & Khung kết FPTU", "Thưởng thức sảng khoái tiếp năng lượng và đặt Nước FPT cạnh laptop sinh viên FPTU, giữ khung ổn định cho chữ nhấn kết màn và lời chào tương tác."]
+      ["Thưởng thức mát lành & Khung kết FPTU", "Thưởng thức sảng khoái tiếp năng lượng và đặt Nước FPT cạnh laptop sinh viên FPTU; dựng đơn giản, gọn gàng bằng ffmpeg (không chạy HyperFrames), chèn chữ nhấn tiếng Việt ở vùng an toàn kèm layers/plan.json."]
     ];
     const scenes = shots.map(([scene, sceneDesc], i) => ({
       sceneId: "61d95529-6c20-4baf-9ef3-478b25f9ea0" + (i + 1),
