@@ -1,4 +1,4 @@
-# FPTU Campaign Content Kit 1.5.5
+# FPTU Campaign Content Kit 1.6.0
 
 Bộ Kit dành cho hai máy trình chiếu BrandHub (Kịch bản bảo vệ 45 phút). Chạy file khởi động tương ứng từ thư mục này để mở tự động đúng hồ sơ trình duyệt, các tab theo thứ tự thời gian và cửa sổ ẩn danh `Guest` trên `https://brandhub.id.vn`.
 
@@ -29,3 +29,8 @@ Bộ Kit dành cho hai máy trình chiếu BrandHub (Kịch bản bảo vệ 45 
 - **Máy B · Chrome/Edge `Client` & Cửa sổ ẩn danh `Guest`**: Kiểm tra nút **Điền góp ý trả Caption** hoạt động trên cả `/portal` lẫn `/task-approvals`.
 
 Để chạy bộ kiểm thử đơn vị và DOM cho Extension, chạy `node --test scripts/demo-kit/subtask-fill.test.cjs` từ thư mục `brandhub-infrastructure`.
+
+## Ambassador FPT
+
+- Ở trang **Đại sứ**, chọn **Điền mẫu tạo Ambassador AI** và kiểm tra các trường trước khi bấm **Tạo**.
+- Ở Studio Ảnh của bài Tuần 3, chọn **Chọn Ambassador FPT có sẵn** để mở tab **Mẫu**, rồi chọn chân dung đã chuẩn bị.
