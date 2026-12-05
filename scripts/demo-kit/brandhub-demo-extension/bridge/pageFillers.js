@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.5.5)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.5.6)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.5.5";
+  const KIT_VERSION = "1.5.6";
   if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
   window.__BH_KIT_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
@@ -1413,11 +1413,11 @@
       await ensureEditorStep("caption");
       await waitForEditorLoaded(CAPTION_SEC);
       await unlockSectionIfNeeded(CAPTION_SEC);
-      await syncThreadsShortCaption(texts.threads_v1_short || "");
       const v1Html = texts.caption_v1_html || plainToParagraphHtml(texts.caption_v1_clean || "");
       const ok = await writeEditorCaption(v1Html, texts.caption_v1_clean || "", false, typewriter);
       if (!ok) return { ok: false, error: "Không tìm thấy ô Nội dung bài viết." };
       const tagCount = await fillEditorHashtags(texts.hashtags || []);
+      await syncThreadsShortCaption(texts.threads_v1_short || "");
       const sec = document.querySelector(CAPTION_SEC) || document;
       const submitBtn = findButtonByText(["Nộp phần", "Nộp lại"], sec, true);
       if (submitBtn) {
@@ -1465,7 +1465,6 @@
       const activeCapSec = document.querySelector(VIDEO_CAPTION_SEC) ? VIDEO_CAPTION_SEC : CAPTION_SEC;
       await waitForEditorLoaded(activeCapSec);
       await unlockSectionIfNeeded(activeCapSec);
-      await syncThreadsShortCaption(texts.threads_v2_short || "");
       const sec = document.querySelector(activeCapSec) || document;
       const pm = sec.querySelector(".ProseMirror");
       const htmlVal = texts.video_caption_html || plainToParagraphHtml(texts.video_caption_clean || "");
@@ -1478,6 +1477,7 @@
       }
       if (!ok) return { ok: false, error: "Chưa tìm thấy ô Nội dung Video (VIDEO.CAPTION)." };
       const tagCount = await fillEditorHashtags(texts.hashtags || []);
+      await syncThreadsShortCaption(texts.threads_v2_short || "");
       const submitBtn = findButtonByText(["Nộp phần", "Nộp lại"], sec, true);
       if (submitBtn) {
         submitBtn.scrollIntoView({ block: "nearest" });
@@ -2067,6 +2067,60 @@
     if (presetId === "ADMIN_GO_PLANS") {
       window.location.assign("/admin?view=plans");
       return { ok: true, label: "Đang mở 6 Gói cước..." };
+    }
+
+    // 16. DUAL-MACHINE SYNC & GUEST PUBLIC FLOWS (Máy Trung ↔ Máy Lộc)
+    if (presetId === "APPROVAL_QUEUE_SYNC" || presetId === "POST_TRACK_SYNC") {
+      triggerSoftRefresh(true);
+      const refreshBtn = findButtonByText(["Làm mới", "Đồng bộ", "Tải lại", "Refresh"], document.querySelector("main") || document, false);
+      if (refreshBtn) refreshBtn.click();
+      return { ok: true, label: "Đã đồng bộ dữ liệu trực tiếp" };
+    }
+
+    if (presetId === "GUEST_FILL_SURVEY") {
+      const mainScope = document.querySelector("main") || document;
+      const optionBtns = Array.from(mainScope.querySelectorAll("button[type='button'], label")).filter(
+        (el) => isVisible(el) && /Vi mạch|Trí tuệ nhân tạo|TP\.HCM|Hà Nội|Đà Nẵng|5/i.test(el.textContent || "")
+      );
+      if (optionBtns[0]) optionBtns[0].click();
+      await sleep(80);
+      if (optionBtns[2]) optionBtns[2].click();
+      const textFields = Array.from(mainScope.querySelectorAll("textarea, input[type='text']")).filter(
+        (el) => isVisible(el) && !el.readOnly && !el.disabled
+      );
+      const ans = texts.guest_survey_answer || "Mình quan tâm ngành Thiết kế Vi mạch bán dẫn & Học bổng Nguyễn Văn Đạo 2027.";
+      for (const tf of textFields) {
+        await setReactValue(tf, ans, false);
+      }
+      const submitBtn = findButtonByText(["Gửi khảo sát", "Gửi phản hồi", "Hoàn tất", "Submit"], mainScope, false);
+      if (submitBtn) {
+        submitBtn.scrollIntoView({ block: "nearest" });
+        pulseTarget(submitBtn);
+      }
+      return { ok: true, label: "Đã điền phiếu học sinh 2k9" };
+    }
+
+    if (presetId === "GUEST_PACKAGE_PROPOSAL") {
+      const mainScope = document.querySelector("main") || document;
+      const propBtn = findButtonByText(["Đề xuất", "Thương lượng", "Góp ý", "Propose"], mainScope, false);
+      if (propBtn) {
+        propBtn.click();
+        await sleep(220);
+      }
+      const noteBox = Array.from(document.querySelectorAll("textarea")).filter(
+        (el) => isVisible(el) && !el.readOnly && !el.disabled
+      ).pop();
+      const noteText = texts.guest_package_note || "";
+      if (noteBox && noteText) {
+        await setReactValue(noteBox, noteText, typewriter);
+        return { ok: true, label: "Đã điền góp ý gói truyền thông" };
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText && noteText) {
+          await navigator.clipboard.writeText(noteText);
+        }
+      } catch (_) {}
+      return { ok: true, label: "Đã sao chép ghi chú đàm phán" };
     }
 
     return { ok: false, error: "Chưa hỗ trợ mã thao tác: " + presetId };
