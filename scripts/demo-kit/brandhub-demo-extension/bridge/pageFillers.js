@@ -1071,7 +1071,7 @@
       return { ok: true, label: "Đang mở Studio Ảnh..." };
     }
 
-    if (presetId === "STUDIO_CREATE_AVATAR" || presetId === "STUDIO_AD_COMPOSER_FPTU") {
+    if (["STUDIO_CREATE_AVATAR", "STUDIO_AD_COMPOSER_FPTU", "STUDIO_OPEN_AMBASSADOR_PRESETS"].includes(presetId)) {
       if (/\/workspaces\/[^/]+\/editor/.test(window.location.pathname || "")) {
         await ensureEditorStep("production");
         await waitForEditorLoaded(MEDIA_SEC);
@@ -1115,6 +1115,25 @@
       if (adTabBtn && adTabBtn.getAttribute("aria-pressed") !== "true") {
         adTabBtn.click();
         await sleep(180);
+      }
+
+      if (presetId === "STUDIO_OPEN_AMBASSADOR_PRESETS") {
+        const shelfSelector = "[data-testid='studio-quick-asset-shelf']";
+        let shelf = studioScope.querySelector(shelfSelector);
+        if (!shelf || !isVisible(shelf)) {
+          const openShelf = studioScope.querySelector("[data-testid='studio-sidebar-toggle-btn']");
+          if (openShelf && isVisible(openShelf)) {
+            openShelf.click();
+            shelf = await waitForSelector(shelfSelector, 3000, studioScope);
+          }
+        }
+        const presetsTab = shelf && findButtonByText(["Mẫu", "Presets"], shelf, true);
+        if (!presetsTab) {
+          return { ok: false, error: "Chưa tìm thấy tab Mẫu trong kho tài nguyên Studio." };
+        }
+        presetsTab.click();
+        pulseTarget(presetsTab);
+        return { ok: true, label: "Đã mở Mẫu. Chọn Ambassador FPT đã chuẩn bị." };
       }
 
       if (presetId === "STUDIO_CREATE_AVATAR") {

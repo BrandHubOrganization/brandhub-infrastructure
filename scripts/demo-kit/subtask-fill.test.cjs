@@ -27,10 +27,9 @@ const INTAB_PATH = path.join(EXT_DIR, 'content/inTabAssistant.js');
 require(PRESETS_PATH);
 const PRESETS = globalThis.__BH_DEMO_PRESETS__;
 
-test('manifest.json version is 1.5.5 and canonical presets match SE08 v1.5.5 rules', () => {
+test('manifest and presets agree on the demo kit version', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
-  assert.equal(manifest.version, '1.5.5');
-  assert.equal(PRESETS.VERSION, '1.5.5');
+  assert.equal(manifest.version, PRESETS.VERSION);
   assert.equal(PRESETS.TEXTS.partner_type, 'Báo chí');
   assert.equal(PRESETS.DEFAULT_IDS.solo_task_id, '45b2b71d-9201-44f2-8dd4-9098aabf4bbb');
   assert.equal(PRESETS.DEFAULT_IDS.personal_ws_id, '0fadf9bd-5a73-44f2-8dd4-9098aabf4bbb'.startsWith('0fadf9bd')
@@ -70,7 +69,9 @@ test('matchScreenContext returns non-empty actions for all 5 authenticated roles
   assert.ok(matchScreenContext(`/agency/${ag}/collaborators`, '', 'Owner').actions.length > 0);
   assert.ok(matchScreenContext(`/workspaces/${ws}/campaigns`, '', 'Manager').actions.length > 0);
   assert.ok(matchScreenContext(`/workspaces/${ws}/tasks`, '', 'Manager').actions.some((a) => a.id === 'AD_HOC_QUICK_TASK'));
-  assert.ok(matchScreenContext(`/workspaces/${ws}/tasks`, '', 'Creator').actions.some((a) => a.id === 'B4_SUBTASK_NOTE'));
+  assert.ok(matchScreenContext(`/workspaces/${ws}/tasks`, '', 'Manager').actions.some((a) => a.id === 'B4_SUBTASK_NOTE'));
+  assert.ok(!matchScreenContext(`/workspaces/${ws}/tasks`, '', 'Creator').actions.some((a) => a.id === 'B4_SUBTASK_NOTE'));
+  assert.equal(matchScreenContext(`/workspaces/${ws}/studio`, '?media=image', 'Creator').actions[0].id, 'STUDIO_OPEN_AMBASSADOR_PRESETS');
   assert.ok(matchScreenContext(`/workspaces/${ws}/portal`, '', 'Client').actions.some((a) => a.id === 'B9_CLIENT_RETURN_MODAL'));
   assert.ok(matchScreenContext(`/workspaces/${ws}/task-approvals`, `?task=${imgTask}`, 'Client').actions.some((a) => a.id === 'B9_CLIENT_RETURN_MODAL'));
   assert.ok(matchScreenContext(`/workspaces/${ws}/task-approvals`, `?task=${imgTask}`, 'Manager').actions.some((a) => a.id === 'B7_MANAGER_UNLOCK_V2'));
@@ -251,7 +252,7 @@ test('pageFillers handles Studio dialog on /editor, POST.BRIEF chips, Survey con
     await page.addScriptTag({ path: BRIDGE_PATH });
 
     const upgradedVersion = await page.evaluate(() => window.__BH_CONTENT_KIT__?.VERSION);
-    assert.equal(upgradedVersion, '1.5.5');
+    assert.equal(upgradedVersion, PRESETS.VERSION);
 
     // 1. POST.BRIEF sources chip commit
     await page.setContent(`
@@ -315,6 +316,9 @@ test('pageFillers handles Studio dialog on /editor, POST.BRIEF chips, Survey con
               <button type="button">Cơ bản</button>
               <button type="button" data-testid="studio-tab-ad-composer" aria-pressed="false">Ghép sản phẩm</button>
               <button type="button">4:5 Feed</button>
+              <aside data-testid="studio-quick-asset-shelf">
+                <button type="button" onclick="this.dataset.selected = 'yes'">Mẫu</button>
+              </aside>
               <textarea data-testid="studio-qwen-prompt-input"></textarea>
               <div data-testid="studio-output-actions">
                 <button type="button" id="attach-task-btn">Gắn Task</button>
@@ -333,11 +337,15 @@ test('pageFillers handles Studio dialog on /editor, POST.BRIEF chips, Survey con
 
     const studioRes = await page.evaluate(async (texts) => {
       const adRes = await window.__BH_CONTENT_KIT__.executePreset('STUDIO_AD_COMPOSER_FPTU', { texts });
+      const presetRes = await window.__BH_CONTENT_KIT__.executePreset('STUDIO_OPEN_AMBASSADOR_PRESETS', { texts });
+      const presetSelected = document.querySelector('[data-testid=studio-quick-asset-shelf] button')?.dataset.selected;
       const promptVal = document.querySelector('[data-testid="studio-qwen-prompt-input"]')?.value || '';
       const subRes = await window.__BH_CONTENT_KIT__.executePreset('EDITOR_SUBMIT_MEDIA', { texts });
-      return { adRes, promptVal, subRes, attachedCount: window.attachedCount };
+      return { adRes, presetRes, presetSelected, promptVal, subRes, attachedCount: window.attachedCount };
     }, PRESETS.TEXTS);
     assert.equal(studioRes.adRes.ok, true);
+    assert.equal(studioRes.presetRes.ok, true);
+    assert.equal(studioRes.presetSelected, 'yes');
     assert.ok(studioRes.promptVal.includes('4:5'));
     assert.equal(studioRes.subRes.ok, true);
     assert.equal(studioRes.attachedCount, 1);
@@ -478,7 +486,7 @@ test('pageFillers handles Studio dialog on /editor, POST.BRIEF chips, Survey con
         shadowText: host?.shadowRoot?.textContent || '',
       };
     });
-    assert.equal(inTabCheck.version, '1.5.5');
+    assert.equal(inTabCheck.version, PRESETS.VERSION);
     assert.ok(
       inTabCheck.shadowText.includes('Đang đồng bộ vai trò...') || inTabCheck.shadowText.includes('Điền góp ý trả Caption'),
       `Unexpected shadow text: ${inTabCheck.shadowText}`
