@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.5.9 · Multi-Browser)
+ * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.0 · Multi-Browser)
  * Includes:
  *   1. Màn hình: Context-aware 1-click quick-fill + Copy chips
  *   2. Demo và Q&A: Tìm và mở màn hình trình chiếu
@@ -889,7 +889,7 @@
   if (btnReloadExt) {
     btnReloadExt.addEventListener("click", function () {
       btnReloadExt.disabled = true;
-      btnReloadExt.textContent = "Đang tải lại Extension & Tab (v1.5.9)...";
+      btnReloadExt.textContent = "Đang tải lại Extension & Tab (v1.6.0)...";
       try {
         extApi.runtime.sendMessage(
           { type: "RELOAD_EXTENSION", reloadTabs: true, runtimeReload: true },
