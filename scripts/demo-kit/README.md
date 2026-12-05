@@ -25,7 +25,7 @@ Bộ Kit dành cho hai máy trình chiếu BrandHub (Kịch bản bảo vệ 45 
 - **Máy A · Edge `Admin`**: Mở popup **BH → tab Dữ liệu** và bấm **Reset riêng bài Tuần 3** trước khi bắt đầu buổi tập để đưa Media & Caption bài trọng điểm về `DRAFT` sạch.
 - **Máy A · Chrome `Owner`**: Kiểm tra nút **Điền Gói Thạc sĩ FPT (85M)** và tab Canva 44 trang ở vị trí đầu tiên.
 - **Máy A · Brave `Manager`**: Kiểm tra tab `/tasks` có nút **Điền Mô tả & Tiêu chí Subtask** mở đúng **Viết content** của bài Tuần 3.
-- **Máy B · Brave/Chrome `Owner` (Personal) & `Creator`**: Kiểm tra đủ 5 bước Video Editor (`brief`, `production`, `editing`, `caption`, `review`), tab đầu tiên `Solo · Clip mở màn` đang ở `0/6 cảnh`, đã xác nhận Facebook Page và **chỉ chuyển sang `Tự đăng sau khi dựng` khi quay thật mở màn**.
+- **Máy B · Brave/Chrome `Owner` (Personal) & `Creator`**: Kiểm tra đủ 5 bước Video Editor (`brief`, `production`, `editing`, `caption`, `review`), tab đầu tiên `Solo · Clip mở màn` đang ở `0/3 cảnh`, đã xác nhận kết nối đa nền tảng và **chỉ chuyển sang `Tự đăng sau khi dựng` khi quay thật mở màn**.
 - **Máy B · Chrome/Edge `Client` & Cửa sổ ẩn danh `Guest`**: Kiểm tra nút **Điền góp ý trả Caption** hoạt động trên cả `/portal` lẫn `/task-approvals`.
 
 Để chạy bộ kiểm thử đơn vị và DOM cho Extension, chạy `node --test scripts/demo-kit/subtask-fill.test.cjs` từ thư mục `brandhub-infrastructure`.
