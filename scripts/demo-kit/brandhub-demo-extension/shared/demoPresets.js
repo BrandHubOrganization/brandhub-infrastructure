@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.5.6)
+ * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.5.7)
  * 100% Parity with selenium_demo_monitor.py & brandhub_manual_demo_kit.html.
  * Strictly aligned with BrandHub 6 Canonical Roles (Guest, Owner, Manager, Creator, Client, Admin),
  * 4 Social Platforms (Facebook, Instagram, TikTok, Threads), and SePay (VietQR).
@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
 
-  const KIT_VERSION = "1.5.6";
+  const KIT_VERSION = "1.5.7";
 
   const DEFAULT_IDS = {
     agency_id: "359a1839-18c7-48e2-8a68-f5f68c3375b6",
@@ -181,7 +181,7 @@
     survey_q1: "Bạn quan tâm nhất đến nhóm ngành đào tạo nào tại Trường Đại học FPT năm 2027?",
     survey_q2: "Bạn dự định đăng ký tìm hiểu cơ sở đào tạo nào của Trường Đại học FPT trong mùa tuyển sinh 2027?",
     guest_survey_answer: "Mình là học sinh lớp 12 muốn đăng ký tham quan phòng Lab Vi mạch bán dẫn, tìm hiểu Học bổng Nguyễn Văn Đạo 2027 và lộ trình thực tập doanh nghiệp OJT từ học kỳ 6.",
-    guest_package_note: "Phía Trường Đại học FPT đồng ý phương án 4 tuần, đề nghị bổ sung chi tiết lịch livestream/workshop tư vấn Học bổng Nguyễn Văn Đạo đợt 1 trước khi chốt hợp đồng.",
+    guest_package_note: "Phía Trường Đại học FPT đồng ý phương án 4 tuần, đề nghị bổ sung chi tiết lịch chuỗi Workshop THPT tư vấn Học bổng Nguyễn Văn Đạo đợt 1 trước khi chốt hợp đồng.",
     partner_name: "Chuyên trang Giáo dục - Báo Tuổi Trẻ Online",
     partner_type: "Báo chí",
     partner_contact: "Nhà báo Trần Minh Hoàng",
@@ -317,7 +317,7 @@
       };
     }
 
-    if (/\/workspaces\/[^/]+\/campaigns/.test(p)) {
+    if (/^\/workspaces\/[^/]+\/campaigns\/?$/.test(p)) {
       return {
         stepBadge: "B2",
         screenTitle: "Chiến dịch 4 tuần",
