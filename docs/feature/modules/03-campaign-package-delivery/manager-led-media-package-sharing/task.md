@@ -57,3 +57,9 @@
 - [x] Preserve compact sharing/export/manual-copy behavior and role/template gates.
 - [x] Update vi/en label keys; retain semantic light/dark tokens and accessible icon names.
 - [x] Run targeted tests and Web CI; document absence of browser/computer-use verification.
+
+
+## Public share page refinement — 2026-12-05
+- [x] Compact public page actions and remove duplicate promotional panels.
+- [x] Preserve proposal URL through login and conditional workspace navigation.
+- [x] Verify neutral labels, deliverable details, exports and Web checks without computer use.

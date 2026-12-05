@@ -48,3 +48,7 @@ Consolidates the technical architecture for `guest-sharing-manager-led`, `offeri
 
 ## Compact package-card actions — 2026-12-05
 Compose extra footer actions into MediaPackageCard via a ReactNode slot. Move the existing conditional edit and PackageShareActions from the Catalog wrapper into that slot. Add a compact share presentation using existing Button, DropdownMenu, Popover and Input wrappers; preserve the default presentation on detail screens. Manual-copy fallback is portaled to avoid changing footer height or clipping. Use a card-width container query for the compact share label. Reuse existing handlers and permission conditions; do not add API requests. Update src/i18n/locales/{vi,en}/mediaPackage.json in parallel. Verify SSR/action callbacks, sharing/export contracts, locale names, lint/type-check and build; no browser automation.
+
+
+## Public share page refinement — 2026-12-05
+Reuse PackageProposalView actions slot for exports; localize VI/EN next-step labels. Preserve anonymous export requests. Persist the safe internal redirect through existing authRedirect helper. Hide deliverable detail column only when all details are absent.
