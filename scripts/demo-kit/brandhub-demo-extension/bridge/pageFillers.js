@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.5.7)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.5.8)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.5.7";
+  const KIT_VERSION = "1.5.8";
   if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
   window.__BH_KIT_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
@@ -1897,6 +1897,25 @@
         }
       }
       return { ok: true, label: "Đã điền Công việc mới" };
+    }
+
+    if (presetId === "CREATOR_OPEN_FLAGSHIP_TASK") {
+      const taskId = cfg.ids?.task_id || "c6453698-cf56-38c1-96d2-90ccdd985228";
+      triggerSoftRefresh(true);
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("task") !== taskId) {
+        url.searchParams.set("task", taskId);
+        url.searchParams.delete("subtask");
+        history.pushState({ ...history.state }, "", url);
+        window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+      }
+      const panel = await waitForSelector("[data-task-scroll='detail']", 6000);
+      const subBtn = panel && (await waitForSelector("button[title='Viết content']", 4000, panel));
+      if (subBtn) {
+        subBtn.scrollIntoView({ block: "center" });
+        subBtn.click();
+      }
+      return { ok: true, label: "Đã mở Subtask Viết content" };
     }
 
     // 12. SUBTASK DESCRIPTION & CRITERIA

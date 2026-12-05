@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.5.7)
+ * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.5.8)
  * 100% Parity with selenium_demo_monitor.py & brandhub_manual_demo_kit.html.
  * Strictly aligned with BrandHub 6 Canonical Roles (Guest, Owner, Manager, Creator, Client, Admin),
  * 4 Social Platforms (Facebook, Instagram, TikTok, Threads), and SePay (VietQR).
@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
 
-  const KIT_VERSION = "1.5.7";
+  const KIT_VERSION = "1.5.8";
 
   const DEFAULT_IDS = {
     agency_id: "359a1839-18c7-48e2-8a68-f5f68c3375b6",
@@ -348,14 +348,16 @@
       };
     }
 
-    if (/\/workspaces\/[^/]+\/tasks/.test(p) && !/\/(event|workshop|press|kol|newsletter|video)/.test(p)) {
+    if (/\/workspaces\/[^/]+\/tasks/.test(p) && !/\/(event|workshop|press|kol|newsletter|video|survey)/.test(p)) {
       return {
         stepBadge: "B3",
         screenTitle: "Công việc & Subtask",
         roleHint: "Owner · Manager · Creator",
         actions: [
           { id: "B4_SUBTASK_NOTE", label: "Điền Mô tả & Tiêu chí Subtask", sub: "Tự mở Subtask Viết content & điền 2 ô", primary: true },
-          { id: "AD_HOC_QUICK_TASK", label: "Điền Tạo nhanh Công việc", sub: "Bài đăng Ảnh, 3 kênh, lịch xe Open Day" }
+          { id: "AD_HOC_QUICK_TASK", label: "Điền Tạo nhanh Công việc", sub: "Bài đăng Ảnh, 3 kênh, lịch xe Open Day" },
+          { id: "CREATOR_OPEN_FLAGSHIP_TASK", label: "Mở Chi tiết Bài Tuần 3", sub: "Mở ngăn yêu cầu & tiêu chí Subtask được giao", primary: true },
+          { id: "POST_TRACK_SYNC", label: "Đồng bộ Công việc được giao ↻", sub: "Làm mới tiến độ & Subtask không cần F5" }
         ],
         copyChips: [
           { label: "Mô tả Subtask", valueKey: "subtask_desc" },
@@ -690,8 +692,9 @@
   }
 
   const actionRoles = {
-    B4_SUBTASK_NOTE: ["Owner", "Manager", "Creator"],
+    B4_SUBTASK_NOTE: ["Owner", "Manager"],
     AD_HOC_QUICK_TASK: ["Owner", "Manager"],
+    CREATOR_OPEN_FLAGSHIP_TASK: ["Creator"],
     B9_CLIENT_RETURN_MODAL: ["Client"],
     B7_CLIENT_RETURN: ["Client"],
     B7_MANAGER_UNLOCK_V2: ["Owner", "Manager"],
