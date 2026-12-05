@@ -1,12 +1,12 @@
 /**
- * FPTU Campaign Content Kit — Minimalist In-Tab Quick-Fill Pill (ISOLATED World · v1.5.6)
+ * FPTU Campaign Content Kit — Minimalist In-Tab Quick-Fill Pill (ISOLATED World · v1.5.7)
  * Multi-browser (Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, Firefox 128+) with self-healing
  * MAIN-world bridge injection, double-click safety lock, and 0ms SPA route transitions.
  */
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.5.6";
+  const KIT_VERSION = "1.5.7";
   if (window.__BH_INTAB_VERSION__ === KIT_VERSION && document.getElementById("bh-content-kit-host")) return;
   if (typeof window.__BH_INTAB_CLEANUP__ === "function") {
     try {
@@ -74,11 +74,25 @@
     });
   }
 
+  function syncDefaultsToMainBridge() {
+    try {
+      window.dispatchEvent(
+        new CustomEvent("__bh_kit_defaults__", {
+          detail: { texts: PRESETS.TEXTS, ids: Object.assign({}, PRESETS.DEFAULT_IDS, settings.customIds || {}) }
+        })
+      );
+    } catch (_) {}
+  }
+
   async function ensureMainBridge() {
-    if (bridgeVerified) return true;
+    if (bridgeVerified) {
+      syncDefaultsToMainBridge();
+      return true;
+    }
     const ping = await rawBridgeDispatch("PING", {}, 250);
     if (ping && ping.ok && ping.version === KIT_VERSION) {
       bridgeVerified = true;
+      syncDefaultsToMainBridge();
       return true;
     }
     if (!bridgeInjectPromise) {
@@ -97,6 +111,7 @@
           s.dataset.bhKitBridge = KIT_VERSION;
           s.onload = function () {
             bridgeVerified = true;
+            syncDefaultsToMainBridge();
             resolve(true);
           };
           s.onerror = function () {

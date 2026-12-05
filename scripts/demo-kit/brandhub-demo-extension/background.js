@@ -1,11 +1,11 @@
 /**
- * FPTU Campaign Content Kit — Background Worker (Manifest V3 · v1.5.6 · Multi-Browser)
+ * FPTU Campaign Content Kit — Background Worker (Manifest V3 · v1.5.7 · Multi-Browser)
  * Compatible with Google Chrome, Microsoft Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
  */
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.5.6";
+  const KIT_VERSION = "1.5.7";
   const extApi = typeof browser !== "undefined" ? browser : chrome;
 
   function isBrandHubTabUrl(urlStr) {

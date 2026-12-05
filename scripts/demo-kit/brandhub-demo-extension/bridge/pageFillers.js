@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.5.6)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.5.7)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,11 +7,23 @@
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.5.6";
+  const KIT_VERSION = "1.5.7";
   if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
   window.__BH_KIT_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_READY__ = true;
+
+  let bridgedTexts = {};
+  let bridgedIds = {};
+  if (typeof window.__BH_KIT_DEFAULTS_HANDLER__ === "function") {
+    window.removeEventListener("__bh_kit_defaults__", window.__BH_KIT_DEFAULTS_HANDLER__);
+  }
+  window.__BH_KIT_DEFAULTS_HANDLER__ = function (ev) {
+    const d = (ev && ev.detail) || {};
+    if (d.texts && typeof d.texts === "object") bridgedTexts = d.texts;
+    if (d.ids && typeof d.ids === "object") bridgedIds = d.ids;
+  };
+  window.addEventListener("__bh_kit_defaults__", window.__BH_KIT_DEFAULTS_HANDLER__);
 
   const DEFAULT_AGENCY_ID = "359a1839-18c7-48e2-8a68-f5f68c3375b6";
   const DEFAULT_WORKSPACE_ID = "b47477c4-13ad-44ff-8c49-f73f1837461b";
@@ -574,18 +586,25 @@
     );
     if (createCustomBtn) {
       createCustomBtn.click();
-      await sleep(120);
+      await sleep(140);
+    }
+
+    const editableEnd = Date.now() + 1200;
+    while (Date.now() < editableEnd) {
+      const candPm = capWrap.querySelector(".ProseMirror");
+      if (candPm && candPm.getAttribute("contenteditable") !== "false" && !candPm.closest("[inert]")) break;
+      await sleep(45);
     }
 
     const pmThreads = capWrap.querySelector(".ProseMirror");
     if (pmThreads && isVisible(pmThreads)) {
       setProseMirrorHtml(pmThreads, plainToParagraphHtml(shortText), shortText);
-      await sleep(70);
+      await sleep(110);
     } else {
       const taThreads = capWrap.querySelector("textarea");
       if (taThreads && isVisible(taThreads)) {
         setNativeValueSync(taThreads, shortText);
-        await sleep(70);
+        await sleep(110);
       }
     }
 
@@ -737,8 +756,12 @@
   // PRESET HANDLERS
   // ===========================================================================
   async function executePreset(presetId, payload) {
-    const cfg = payload || {};
-    const texts = cfg.texts || {};
+    const rawCfg = payload || {};
+    const texts = Object.assign({}, bridgedTexts, rawCfg.texts || {});
+    const cfg = Object.assign({}, rawCfg, {
+      texts: texts,
+      ids: Object.assign({}, bridgedIds, captureLiveIds(), rawCfg.ids || {})
+    });
     const typewriter = Boolean(cfg.typewriter);
 
     // 2. B1 — CREATE MEDIA PACKAGE
@@ -1722,8 +1745,14 @@
       };
 
       let state = getOosDialogState();
-      if (state === "closed" && /\/campaigns/.test(window.location.pathname || "")) {
-        await waitForSelector("[data-tour='campaign.stepper'] > div > button", 8000);
+      const extraCampMatch = (window.location.pathname || "").match(/^(\/workspaces\/[^/]+\/campaigns)\/.+/);
+      if (state === "closed" && extraCampMatch) {
+        history.pushState(history.state, "", extraCampMatch[1]);
+        window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+        await sleep(250);
+      }
+      if (state === "closed" && /^\/workspaces\/[^/]+\/campaigns\/?$/.test(window.location.pathname || "")) {
+        await waitForSelector("[data-tour='campaign.stepper'] > div > button", 5000);
         const stepBtns = Array.from(document.querySelectorAll("[data-tour='campaign.stepper'] > div > button")).filter(isVisible);
         const curStep = (document.querySelector(".ct-workspace") && document.querySelector(".ct-workspace").getAttribute("data-step")) || "";
         if (curStep !== "tasks" && stepBtns.length >= 2) {
