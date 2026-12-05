@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.5.5)
+ * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.5.6)
  * 100% Parity with selenium_demo_monitor.py & brandhub_manual_demo_kit.html.
  * Strictly aligned with BrandHub 6 Canonical Roles (Guest, Owner, Manager, Creator, Client, Admin),
  * 4 Social Platforms (Facebook, Instagram, TikTok, Threads), and SePay (VietQR).
@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
 
-  const KIT_VERSION = "1.5.5";
+  const KIT_VERSION = "1.5.6";
 
   const DEFAULT_IDS = {
     agency_id: "359a1839-18c7-48e2-8a68-f5f68c3375b6",
@@ -179,7 +179,9 @@
     survey_intro:
       "Phiếu đăng ký và khảo sát nguyện vọng dành cho học sinh lớp 12 tham dự chuỗi trải nghiệm thực tế công nghệ Bán dẫn, AI và xét Học bổng Nguyễn Văn Đạo năm 2027 tại Trường Đại học FPT.",
     survey_q1: "Bạn quan tâm nhất đến nhóm ngành đào tạo nào tại Trường Đại học FPT năm 2027?",
-    survey_q2: "Bạn muốn đặt câu hỏi nào cho giảng viên và sinh viên khóa trên về kỳ thực tập doanh nghiệp OJT học kỳ 6?",
+    survey_q2: "Bạn dự định đăng ký tìm hiểu cơ sở đào tạo nào của Trường Đại học FPT trong mùa tuyển sinh 2027?",
+    guest_survey_answer: "Mình là học sinh lớp 12 muốn đăng ký tham quan phòng Lab Vi mạch bán dẫn, tìm hiểu Học bổng Nguyễn Văn Đạo 2027 và lộ trình thực tập doanh nghiệp OJT từ học kỳ 6.",
+    guest_package_note: "Phía Trường Đại học FPT đồng ý phương án 4 tuần, đề nghị bổ sung chi tiết lịch livestream/workshop tư vấn Học bổng Nguyễn Văn Đạo đợt 1 trước khi chốt hợp đồng.",
     partner_name: "Chuyên trang Giáo dục - Báo Tuổi Trẻ Online",
     partner_type: "Báo chí",
     partner_contact: "Nhà báo Trần Minh Hoàng",
@@ -575,10 +577,65 @@
         roleHint: "Owner · Manager · Client",
         actions: [
           { id: "B9_CLIENT_RETURN_MODAL", label: "Điền góp ý trả Caption", sub: "Yêu cầu bổ sung Học bổng 2027 & OJT", primary: true },
-          { id: "B7_MANAGER_UNLOCK_V2", label: "Mở khóa sửa Caption v2", sub: "Mở lại phần Caption cho Creator sau khi Client trả bài" }
+          { id: "B7_MANAGER_UNLOCK_V2", label: "Mở khóa sửa Caption v2", sub: "Mở lại phần Caption cho Creator sau khi Client trả bài" },
+          { id: "APPROVAL_QUEUE_SYNC", label: "Đồng bộ Hàng đợi Phê duyệt ↻", sub: "Cập nhật bài nộp mới nhất giữa Máy Trung & Máy Lộc không cần F5" }
         ],
         copyChips: [
           { label: "Góp ý trả Caption", valueKey: "client_reject_note" }
+        ]
+      };
+    }
+
+    if (/^\/public\/surveys\/[^/]+/.test(p)) {
+      return {
+        stepBadge: "Guest · Survey",
+        screenTitle: "Phiếu Khảo sát THPT Công khai",
+        roleHint: "Guest · Owner · Manager · Creator · Client · Admin",
+        actions: [
+          { id: "GUEST_FILL_SURVEY", label: "Điền mẫu Học sinh 2k9 (Chưa bấm Gửi)", sub: "Chọn ngành Bán dẫn/AI, cơ sở & câu hỏi OJT học kỳ 6", primary: true }
+        ],
+        copyChips: [
+          { label: "Câu hỏi học sinh", valueKey: "guest_survey_answer" }
+        ]
+      };
+    }
+
+    if (/^\/packages\/share\/[^/]+/.test(p)) {
+      return {
+        stepBadge: "Guest · Package",
+        screenTitle: "Chào giá Gói Truyền thông Công khai",
+        roleHint: "Guest · Owner · Manager · Creator · Client · Admin",
+        actions: [
+          { id: "GUEST_PACKAGE_PROPOSAL", label: "Điền Góp ý Đàm phán Gói", sub: "Cuộn tới thanh phản hồi & điền ghi chú từ phía ĐH FPT", primary: true }
+        ],
+        copyChips: [
+          { label: "Ghi chú đàm phán", valueKey: "guest_package_note" }
+        ]
+      };
+    }
+
+    if (/^\/workspaces\/[^/]+\/posts\/[^/]+/.test(p)) {
+      return {
+        stepBadge: "B10 · Publish",
+        screenTitle: "Theo dõi & Xuất bản Đa kênh",
+        roleHint: "Owner · Manager · Creator",
+        actions: [
+          { id: "POST_TRACK_SYNC", label: "Đồng bộ Trạng thái Đăng 4 Kênh ↻", sub: "Làm mới trạng thái xuất bản & tương tác Facebook/IG/TikTok/Threads", primary: true }
+        ],
+        copyChips: [
+          { label: "Trọn bộ v2", valueKey: "caption_v2_full" },
+          { label: "6 Hashtags", valueKey: "hashtags_joined" }
+        ]
+      };
+    }
+
+    if (/^\/workspaces\/[^/]+\/(calendar|dashboard|analytics|social-accounts)/.test(p) || /^\/agency\/[^/]+\/dashboard/.test(p)) {
+      return {
+        stepBadge: "B10 · Live",
+        screenTitle: "Lịch & Bảng Điều Khiển Chiến Dịch",
+        roleHint: "Owner · Manager · Creator · Client",
+        actions: [
+          { id: "POST_TRACK_SYNC", label: "Đồng bộ Dữ liệu Chiến dịch ↻", sub: "Làm mới Lịch đăng, KPI & kết nối 4 nền tảng không cần F5", primary: true }
         ]
       };
     }
@@ -637,7 +694,8 @@
     AD_HOC_QUICK_TASK: ["Owner", "Manager"],
     B9_CLIENT_RETURN_MODAL: ["Client"],
     B7_CLIENT_RETURN: ["Client"],
-    B7_MANAGER_UNLOCK_V2: ["Owner", "Manager"]
+    B7_MANAGER_UNLOCK_V2: ["Owner", "Manager"],
+    APPROVAL_QUEUE_SYNC: ["Owner", "Manager", "Client"]
   };
 
   function matchScreenContext(pathname, search, role, ids, extraOpts) {
