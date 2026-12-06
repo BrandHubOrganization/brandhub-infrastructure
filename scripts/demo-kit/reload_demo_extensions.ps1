@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  SE08 Content Kit (v1.5.5) — Browser Profile Audit, Unpacked Sync & Extension Reload Helper.
+  SE08 Content Kit (v1.6.1) — Browser Profile Audit, Unpacked Sync & Extension Reload Helper.
 .DESCRIPTION
   1. Scans all %LOCALAPPDATA%\BrandHub* demo profile roots and standard Chrome/Edge/Brave User Data
      directories to report every profile where "FPTU Campaign Content Kit" is installed.
@@ -157,7 +157,7 @@ Get-ChildItem -Path "$env:LOCALAPPDATA\BrandHubDualMachine*" -Directory -ErrorAc
     }
 }
 
-# 3. Sync any external unpacked copies to match canonical v1.5.5
+# 3. Sync any external unpacked copies to match canonical v1.6.1
 $SyncedCount = 0
 foreach ($extCopyDir in $ExternalDirsToSync) {
     if ($extCopyDir -ieq $CanonicalNorm) { continue }

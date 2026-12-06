@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.0 · Multi-Browser)
+ * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.1 · Multi-Browser)
  * Includes:
  *   1. Màn hình: Context-aware 1-click quick-fill + Copy chips
  *   2. Demo và Q&A: Tìm và mở màn hình trình chiếu
@@ -777,11 +777,11 @@
     if (prepareSolo) prepareSolo.addEventListener("click", async () => {
       const status = document.getElementById("solo-preparation-status");
       prepareSolo.disabled = true;
-      status.textContent = "Đang chuẩn bị task và 6 cảnh quay...";
+      status.textContent = "Đang chuẩn bị task và 3 cảnh quay Nước FPT...";
       try {
         const res = await sendTabMessageWithFallback(currentTabObj.id, { type: "PREPARE_SOLO_DEMO" });
         if (!res?.ok) throw new Error(res?.error || "Chưa nhận được phản hồi từ BrandHub.");
-        status.textContent = "Đã chuẩn bị 6 cảnh. Kiểm tra Facebook Page trước khi quay.";
+        status.textContent = "Đã chuẩn bị 3 cảnh Nước FPT. Kiểm tra 4 kênh kết nối & Watermark trước khi quay.";
         openOrNavigateRoute(res.route, true);
       } catch (error) {
         status.textContent = error.message;
@@ -889,7 +889,7 @@
   if (btnReloadExt) {
     btnReloadExt.addEventListener("click", function () {
       btnReloadExt.disabled = true;
-      btnReloadExt.textContent = "Đang tải lại Extension & Tab (v1.6.0)...";
+      btnReloadExt.textContent = "Đang tải lại Extension & Tab (v1.6.1)...";
       try {
         extApi.runtime.sendMessage(
           { type: "RELOAD_EXTENSION", reloadTabs: true, runtimeReload: true },

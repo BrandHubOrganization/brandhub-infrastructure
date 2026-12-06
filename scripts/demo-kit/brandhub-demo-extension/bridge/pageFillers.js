@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.0)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.1)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.6.0";
+  const KIT_VERSION = "1.6.1";
   if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
   window.__BH_KIT_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
@@ -967,6 +967,86 @@
         return { ok: true, label: "Sẵn sàng sang Dựng Video" };
       }
       return { ok: true, label: "Đã mở Quay & Tư liệu" };
+    }
+
+    if (presetId === "VIDEO_OPEN_CAMERA_HUD") {
+      await waitForSelector("[data-tour='postEditor.steps'], " + VIDEO_SHOOT_SEC, 6000);
+      await ensureEditorStep("production");
+      await waitForEditorLoaded(VIDEO_SHOOT_SEC);
+      const hudBtn =
+        (await waitForSelector("[data-testid='open-camera-plugin-hud-btn']", 3000)) ||
+        findButtonByText(["Plugin Canon / Sony", "Canon / Sony"], document, false);
+      if (!hudBtn) {
+        return { ok: false, error: "Chưa tìm thấy nút Plugin Canon / Sony trên Bước 2." };
+      }
+      hudBtn.scrollIntoView({ block: "center" });
+      hudBtn.click();
+      return { ok: true, label: "Đã mở HUD Máy ảnh Canon / Sony" };
+    }
+
+    if (presetId === "CHAT_FILL_COORDINATION") {
+      await waitForSelector("main, footer", 5000);
+      const currentRole = await getCurrentRole();
+      const msgText =
+        currentRole === "Creator"
+          ? (texts.chat_creator_handoff || texts.chat_manager_coord || "")
+          : (texts.chat_manager_coord || "");
+      const editorTarget =
+        (await waitForSelector("footer .ProseMirror, footer textarea, footer [contenteditable='true']", 1500)) ||
+        (await waitForSelector("main .ProseMirror, main [contenteditable='true'], main textarea", 2000));
+      if (!editorTarget) {
+        return { ok: false, error: "Chưa tìm thấy khung nhập tin nhắn trong kênh Chat." };
+      }
+      if (editorTarget.matches(".ProseMirror") || editorTarget.querySelector(".ProseMirror")) {
+        const pm = editorTarget.matches(".ProseMirror") ? editorTarget : editorTarget.querySelector(".ProseMirror");
+        await writeRichText(pm, plainToParagraphHtml(msgText), msgText, typewriter);
+      } else {
+        await setReactValue(editorTarget, msgText, typewriter);
+      }
+      const sendBtn =
+        findButtonByText(["Gửi tin nhắn", "Gửi", "Send"], document.querySelector("footer") || document, false);
+      if (sendBtn) pulseTarget(sendBtn);
+      return { ok: true, label: "Đã điền tin nhắn phối hợp" };
+    }
+
+    if (presetId === "CLIENT_FILL_CONTENT_REQUEST") {
+      await waitForSelector("main", 5000);
+      let titleEl = document.querySelector("#request-title");
+      if (!titleEl || !isVisible(titleEl)) {
+        const openReqBtn =
+          findButtonByText(["Gửi yêu cầu", "Tạo yêu cầu", "Yêu cầu mới", "New request"], document, false);
+        if (openReqBtn) {
+          openReqBtn.click();
+          titleEl = await waitForSelector("#request-title", 4000);
+        }
+      }
+      if (!titleEl || !isVisible(titleEl)) {
+        return { ok: false, error: "Chưa mở được biểu mẫu Tạo Yêu cầu Nội dung." };
+      }
+      await setReactValue(titleEl, texts.client_request_title || "", typewriter);
+      const descEl = document.querySelector("#request-description");
+      if (descEl && isVisible(descEl)) {
+        await setReactValue(descEl, texts.client_request_desc || "", typewriter);
+      }
+      const platWrap = document.querySelector("#request-targetPlatforms");
+      if (platWrap) {
+        for (const pName of ["Facebook", "Instagram", "Threads"]) {
+          const pBtn = findButtonByText([pName], platWrap, false);
+          if (
+            pBtn &&
+            isVisible(pBtn) &&
+            pBtn.getAttribute("aria-pressed") !== "true" &&
+            !String(pBtn.className || "").includes("brand-orange")
+          ) {
+            pBtn.click();
+            await sleep(60);
+          }
+        }
+      }
+      const dlg = titleEl.closest("[data-slot='dialog-content'], [role='dialog'], form") || document;
+      const subBtn = dlg.querySelector("button[type='submit']");
+      if (subBtn) pulseTarget(subBtn);
+      return { ok: true, label: "Đã điền Yêu cầu Nội dung ĐH FPT" };
     }
 
     if (presetId === "VIDEO_SWITCH_SUBTAB") {
