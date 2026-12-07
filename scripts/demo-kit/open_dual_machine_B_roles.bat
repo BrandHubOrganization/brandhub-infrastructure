@@ -52,19 +52,15 @@ if not defined B2_EXE (
 )
 
 set "B3_EXE="
-set "B3_PRIVATE_FLAG=--incognito"
-if exist "%PROFILE_ROOT%\B2_Client_Chrome" if defined EDGE (
+set "B3_PROFILE=%PROFILE_ROOT%\B3_Guest_Edge"
+if defined EDGE (
     set "B3_EXE=%EDGE%"
-    set "B3_PRIVATE_FLAG=--inprivate"
-)
-if not defined B3_EXE (
-    if defined CHROME (
-        set "B3_EXE=%CHROME%"
-        set "B3_PRIVATE_FLAG=--incognito"
-    ) else if defined EDGE (
-        set "B3_EXE=%EDGE%"
-        set "B3_PRIVATE_FLAG=--inprivate"
-    )
+) else if defined CHROME (
+    set "B3_EXE=%CHROME%"
+    set "B3_PROFILE=%PROFILE_ROOT%\B3_Guest_Chrome"
+) else if defined BRAVE (
+    set "B3_EXE=%BRAVE%"
+    set "B3_PROFILE=%PROFILE_ROOT%\B3_Guest_Brave"
 )
 
 if not defined B1_EXE (
@@ -77,15 +73,15 @@ if not defined B2_EXE (
 )
 
 echo [MAY B - TV PHAI] %APP_URL%
-echo Thu muc nap Kit mot lan (v1.5.5): "%EXT_DIR%"
+echo Thu muc nap Kit mot lan (v1.6.2): "%EXT_DIR%"
 if /i "%CHECK%"=="--check" (
     echo B2_Client: "%B2_EXE%" --user-data-dir="%B2_PROFILE%"
     echo B1_Creator: "%B1_EXE%" --user-data-dir="%B1_PROFILE%"
-    echo B3_Guest_Survey: "%B3_EXE%" %B3_PRIVATE_FLAG% "%APP_URL%/public/surveys/khao-sat-chon-nganh-fptu-2027"
+    echo B3_Guest_Survey: "%B3_EXE%" --user-data-dir="%B3_PROFILE%" "%APP_URL%/public/surveys/khao-sat-chon-nganh-fptu-2027"
     exit /b 0
 )
 
-start "" "%B3_EXE%" %B3_PRIVATE_FLAG% --no-first-run --no-default-browser-check --new-window "%APP_URL%/public/surveys/khao-sat-chon-nganh-fptu-2027"
+start "" "%B3_EXE%" --user-data-dir="%B3_PROFILE%" --load-extension="%EXT_DIR%" --no-first-run --no-default-browser-check --new-window "%APP_URL%/public/surveys/khao-sat-chon-nganh-fptu-2027"
 if errorlevel 1 exit /b 1
 start "" "%B2_EXE%" --user-data-dir="%B2_PROFILE%" --no-first-run --no-default-browser-check --new-window "%APP_URL%/workspaces/%WS_ID%/task-approvals?task=%TASK_ID%" "%APP_URL%/workspaces/%WS_ID%/portal" "%APP_URL%/workspaces/%WS_ID%/library"
 if errorlevel 1 exit /b 1

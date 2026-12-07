@@ -27,14 +27,18 @@ const INTAB_PATH = path.join(EXT_DIR, 'content/inTabAssistant.js');
 require(PRESETS_PATH);
 const PRESETS = globalThis.__BH_DEMO_PRESETS__;
 
-test('manifest and presets agree on the demo kit version', () => {
+test('manifest and presets agree on the demo kit version and popup reflects 3-scene Nước FPT flow', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
+  const popupJs = fs.readFileSync(path.join(EXT_DIR, 'popup/popup.js'), 'utf8');
+  assert.equal(manifest.version, '1.6.2');
+  assert.equal(PRESETS.VERSION, '1.6.2');
   assert.equal(manifest.version, PRESETS.VERSION);
+  assert.ok(popupJs.includes('3 cảnh quay Nước FPT'));
+  assert.ok(popupJs.includes('Đã chuẩn bị 3 cảnh Nước FPT'));
+  assert.ok(popupJs.includes('screenContext?.role !== "Admin" && screenContext?.role !== "Owner"'));
   assert.equal(PRESETS.TEXTS.partner_type, 'Báo chí');
   assert.equal(PRESETS.DEFAULT_IDS.solo_task_id, '45b2b71d-9201-44f2-8dd4-9098aabf4bbb');
-  assert.equal(PRESETS.DEFAULT_IDS.personal_ws_id, '0fadf9bd-5a73-44f2-8dd4-9098aabf4bbb'.startsWith('0fadf9bd')
-    ? '0fadf9bd-5a73-4ec0-9729-efe5767f3684'
-    : '');
+  assert.equal(PRESETS.DEFAULT_IDS.personal_ws_id, '0fadf9bd-5a73-4ec0-9729-efe5767f3684');
 });
 
 test('getEditorStepKey maps all 5 Video Editor steps and section/tool parameters accurately', () => {
@@ -77,6 +81,19 @@ test('matchScreenContext returns non-empty actions for all 5 authenticated roles
   assert.ok(matchScreenContext(`/workspaces/${ws}/task-approvals`, `?task=${imgTask}`, 'Manager').actions.some((a) => a.id === 'B7_MANAGER_UNLOCK_V2'));
   assert.ok(matchScreenContext('/admin', '?view=revenue', 'Admin').actions.length > 0);
   assert.ok(matchScreenContext('/admin', '?view=moderation', 'Admin').actions.length > 0);
+
+  // Communication (/chat, /requests, /members) & Camera HUD presets
+  assert.ok(matchScreenContext(`/workspaces/${ws}/chat`, '', 'Manager').actions.some((a) => a.id === 'CHAT_FILL_COORDINATION'));
+  assert.ok(matchScreenContext(`/workspaces/${ws}/chat`, '', 'Creator').actions.some((a) => a.id === 'CHAT_FILL_COORDINATION'));
+  assert.ok(!matchScreenContext(`/workspaces/${ws}/chat`, '', 'Client').actions.some((a) => a.id === 'CHAT_FILL_COORDINATION'));
+  assert.ok(matchScreenContext(`/workspaces/${ws}/requests`, '', 'Client').actions.some((a) => a.id === 'CLIENT_FILL_CONTENT_REQUEST'));
+  assert.ok(!matchScreenContext(`/workspaces/${ws}/requests`, '', 'Manager').actions.some((a) => a.id === 'CLIENT_FILL_CONTENT_REQUEST'));
+  assert.ok(matchScreenContext(`/workspaces/${ws}/requests`, '', 'Manager').actions.some((a) => a.id === 'POST_TRACK_SYNC'));
+  assert.ok(matchScreenContext(`/workspaces/${ws}/members`, '', 'Owner').actions.some((a) => a.id === 'POST_TRACK_SYNC'));
+  assert.ok(
+    matchScreenContext(`/workspaces/${pws}/editor`, `?taskId=${soloTask}&step=production`, 'Owner')
+      .actions.some((a) => a.id === 'VIDEO_OPEN_CAMERA_HUD')
+  );
 
   // 2. Personal Studio Owner + Agency Manager + Creator across all 5 Video /editor steps
   for (const role of ['Owner', 'Manager', 'Creator']) {
@@ -491,6 +508,99 @@ test('pageFillers handles Studio dialog on /editor, POST.BRIEF chips, Survey con
       inTabCheck.shadowText.includes('Đang đồng bộ vai trò...') || inTabCheck.shadowText.includes('Điền góp ý trả Caption'),
       `Unexpected shadow text: ${inTabCheck.shadowText}`
     );
+
+    // 7. Verify Communication Presets (CHAT_FILL_COORDINATION, CLIENT_FILL_CONTENT_REQUEST) & VIDEO_OPEN_CAMERA_HUD
+    await page.setContent(`
+      <main>
+        <div data-tour="postEditor.steps">
+          <button role="tab" aria-selected="false">1. Kịch bản</button>
+          <button role="tab" aria-selected="true">2. Quay</button>
+          <button role="tab" aria-selected="false">3. Dựng</button>
+          <button role="tab" aria-selected="false">4. Caption</button>
+          <button role="tab" aria-selected="false">5. Đăng</button>
+        </div>
+        <section aria-labelledby="section-VIDEO.SHOOT">
+          <button type="button" data-testid="open-camera-plugin-hud-btn" onclick="window.__hudOpened = true">Plugin Canon / Sony</button>
+        </section>
+        <div id="req-modal-slot">
+          <input id="request-title" />
+          <textarea id="request-description"></textarea>
+          <div id="request-targetPlatforms">
+            <button type="button" aria-pressed="false">Facebook</button>
+            <button type="button" aria-pressed="false">Instagram</button>
+            <button type="button" aria-pressed="false">Threads</button>
+          </div>
+        </div>
+      </main>
+      <footer>
+        <div class="ProseMirror" contenteditable="true"></div>
+        <button type="button">Gửi</button>
+      </footer>
+    `);
+    await page.evaluate(() => {
+      document.querySelectorAll('#request-targetPlatforms button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          btn.setAttribute('aria-pressed', btn.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+        });
+      });
+      window.__BH_KIT_BRIDGE_VERSION__ = '';
+    });
+    await page.addScriptTag({ path: BRIDGE_PATH });
+
+    const commCheck = await page.evaluate(async (texts) => {
+      const hudRes = await window.__BH_CONTENT_KIT__.executePreset('VIDEO_OPEN_CAMERA_HUD', { texts });
+      const chatRes = await window.__BH_CONTENT_KIT__.executePreset('CHAT_FILL_COORDINATION', { texts });
+      const reqRes = await window.__BH_CONTENT_KIT__.executePreset('CLIENT_FILL_CONTENT_REQUEST', { texts });
+      return {
+        hudRes,
+        hudOpened: Boolean(window.__hudOpened),
+        chatRes,
+        chatText: document.querySelector('footer .ProseMirror')?.textContent || '',
+        reqRes,
+        reqTitle: document.getElementById('request-title')?.value || '',
+        reqDesc: document.getElementById('request-description')?.value || '',
+        selectedPlats: Array.from(document.querySelectorAll('#request-targetPlatforms button'))
+          .filter((b) => b.getAttribute('aria-pressed') === 'true')
+          .map((b) => b.textContent.trim()),
+      };
+    }, PRESETS.TEXTS);
+
+    assert.equal(commCheck.hudRes.ok, true);
+    assert.equal(commCheck.hudOpened, true);
+    assert.equal(commCheck.chatRes.ok, true);
+    assert.equal(commCheck.chatText.trim(), PRESETS.TEXTS.chat_creator_handoff.trim());
+    assert.equal(commCheck.reqRes.ok, true);
+    assert.equal(commCheck.reqTitle, PRESETS.TEXTS.client_request_title);
+    assert.equal(commCheck.reqDesc, PRESETS.TEXTS.client_request_desc);
+    assert.deepEqual(commCheck.selectedPlats, ['Facebook', 'Instagram', 'Threads']);
+
+    // Verify Guest survey answers ALL 3 required groups idempotently
+    await page.setContent(`
+      <main>
+        <label><input type="radio" name="q1_major" value="1" /> Vi mạch</label>
+        <label><input type="radio" name="q2_campus" value="1" /> Hà Nội</label>
+        <label><input type="radio" name="q2_campus" value="2" /> Đà Nẵng</label>
+        <label><input type="checkbox" name="q3_utilities" value="1" /> Phòng Lab Vi mạch</label>
+        <textarea name="q4_question"></textarea>
+        <button type="button">Gửi khảo sát</button>
+      </main>
+    `);
+    await page.evaluate(() => { window.__BH_KIT_BRIDGE_VERSION__ = ''; });
+    await page.addScriptTag({ path: BRIDGE_PATH });
+    const surveyResult = await page.evaluate(async (texts) => {
+      await window.__BH_CONTENT_KIT__.executePreset('GUEST_FILL_SURVEY', { texts });
+      await window.__BH_CONTENT_KIT__.executePreset('GUEST_FILL_SURVEY', { texts });
+      return {
+        q1: document.querySelector("input[name='q1_major']")?.checked,
+        q2: document.querySelector("input[name='q2_campus'][value='2']")?.checked,
+        q3: document.querySelector("input[name='q3_utilities']")?.checked,
+        q4: document.querySelector("textarea[name='q4_question']")?.value,
+      };
+    }, PRESETS.TEXTS);
+    assert.equal(surveyResult.q1, true);
+    assert.equal(surveyResult.q2, true);
+    assert.equal(surveyResult.q3, true);
+    assert.ok(surveyResult.q4.includes('Vi mạch'));
   } finally {
     await browser.close();
   }
