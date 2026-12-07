@@ -30,18 +30,18 @@ if not defined EDGE (
 )
 
 echo [MAY A - TV TRAI] %APP_URL%
-echo Thu muc nap Kit mot lan: "%EXT_DIR%"
+echo Thu muc nap Kit mot lan (v1.6.2): "%EXT_DIR%"
 if /i "%CHECK%"=="--check" (
     echo A3_Admin: "%EDGE%" --user-data-dir="%PROFILE_ROOT%\A3_Admin_Edge"
     echo A2_Owner: "%CHROME%" --user-data-dir="%PROFILE_ROOT%\A2_Owner_Chrome"
     echo A1_Manager: "%BRAVE%" --user-data-dir="%PROFILE_ROOT%\A1_Manager_Brave"
-    echo A4_Guest_Quote: "%EDGE%" --inprivate "%APP_URL%/packages/share/goi-tuyen-sinh-dh-fpt-2027"
+    echo A4_Guest_Quote: "%EDGE%" --user-data-dir="%PROFILE_ROOT%\A4_Guest_Edge" "%APP_URL%/packages/share/goi-tuyen-sinh-dh-fpt-2027"
     exit /b 0
 )
 
 start "" "%EDGE%" --user-data-dir="%PROFILE_ROOT%\A3_Admin_Edge" --no-first-run --no-default-browser-check --new-window "%APP_URL%/admin?view=revenue" "%APP_URL%/admin?view=moderation" "%APP_URL%/admin?view=plans"
 if errorlevel 1 exit /b 1
-start "" "%EDGE%" --inprivate --no-first-run --no-default-browser-check --new-window "%APP_URL%/packages/share/goi-tuyen-sinh-dh-fpt-2027"
+start "" "%EDGE%" --user-data-dir="%PROFILE_ROOT%\A4_Guest_Edge" --load-extension="%EXT_DIR%" --no-first-run --no-default-browser-check --new-window "%APP_URL%/packages/share/goi-tuyen-sinh-dh-fpt-2027"
 if errorlevel 1 exit /b 1
 start "" "%BRAVE%" --user-data-dir="%PROFILE_ROOT%\A1_Manager_Brave" --no-first-run --no-default-browser-check --new-window "%APP_URL%/workspaces/%WS_ID%/campaigns" "%APP_URL%/workspaces/%WS_ID%/tasks" "%APP_URL%/workspaces/%WS_ID%/task-approvals?task=%TASK_ID%" "%APP_URL%/workspaces/%WS_ID%/posts/d7e00000-0000-4000-8000-000000000401"
 if errorlevel 1 exit /b 1

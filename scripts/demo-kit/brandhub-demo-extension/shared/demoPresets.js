@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.6.1)
+ * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.6.2)
  * 100% Parity with selenium_demo_monitor.py & brandhub_manual_demo_kit.html.
  * Strictly aligned with BrandHub 6 Canonical Roles (Guest, Owner, Manager, Creator, Client, Admin),
  * 4 Social Platforms (Facebook, Instagram, TikTok, Threads), and SePay (VietQR).
@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
 
-  const KIT_VERSION = "1.6.1";
+  const KIT_VERSION = "1.6.2";
 
   const DEFAULT_IDS = {
     agency_id: "359a1839-18c7-48e2-8a68-f5f68c3375b6",
@@ -668,7 +668,7 @@
         screenTitle: "Chào giá Gói Truyền thông Công khai",
         roleHint: "Guest · Owner · Manager · Creator · Client · Admin",
         actions: [
-          { id: "GUEST_PACKAGE_PROPOSAL", label: "Điền Góp ý Đàm phán Gói", sub: "Cuộn tới thanh phản hồi & điền ghi chú từ phía ĐH FPT", primary: true }
+          { id: "GUEST_PACKAGE_PROPOSAL", label: "Xem Xác nhận & Chép Góp ý Gói", sub: "Cuộn tới thanh xác nhận cuối báo giá & chép ghi chú từ phía ĐH FPT", primary: true }
         ],
         copyChips: [
           { label: "Ghi chú đàm phán", valueKey: "guest_package_note" }

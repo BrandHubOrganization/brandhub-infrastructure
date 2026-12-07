@@ -30,11 +30,12 @@ const PRESETS = globalThis.__BH_DEMO_PRESETS__;
 test('manifest and presets agree on the demo kit version and popup reflects 3-scene Nước FPT flow', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   const popupJs = fs.readFileSync(path.join(EXT_DIR, 'popup/popup.js'), 'utf8');
-  assert.equal(manifest.version, '1.6.1');
-  assert.equal(PRESETS.VERSION, '1.6.1');
+  assert.equal(manifest.version, '1.6.2');
+  assert.equal(PRESETS.VERSION, '1.6.2');
   assert.equal(manifest.version, PRESETS.VERSION);
   assert.ok(popupJs.includes('3 cảnh quay Nước FPT'));
   assert.ok(popupJs.includes('Đã chuẩn bị 3 cảnh Nước FPT'));
+  assert.ok(popupJs.includes('screenContext?.role !== "Admin" && screenContext?.role !== "Owner"'));
   assert.equal(PRESETS.TEXTS.partner_type, 'Báo chí');
   assert.equal(PRESETS.DEFAULT_IDS.solo_task_id, '45b2b71d-9201-44f2-8dd4-9098aabf4bbb');
   assert.equal(PRESETS.DEFAULT_IDS.personal_ws_id, '0fadf9bd-5a73-4ec0-9729-efe5767f3684');
@@ -572,6 +573,34 @@ test('pageFillers handles Studio dialog on /editor, POST.BRIEF chips, Survey con
     assert.equal(commCheck.reqTitle, PRESETS.TEXTS.client_request_title);
     assert.equal(commCheck.reqDesc, PRESETS.TEXTS.client_request_desc);
     assert.deepEqual(commCheck.selectedPlats, ['Facebook', 'Instagram', 'Threads']);
+
+    // Verify Guest survey answers ALL 3 required groups idempotently
+    await page.setContent(`
+      <main>
+        <label><input type="radio" name="q1_major" value="1" /> Vi mạch</label>
+        <label><input type="radio" name="q2_campus" value="1" /> Hà Nội</label>
+        <label><input type="radio" name="q2_campus" value="2" /> Đà Nẵng</label>
+        <label><input type="checkbox" name="q3_utilities" value="1" /> Phòng Lab Vi mạch</label>
+        <textarea name="q4_question"></textarea>
+        <button type="button">Gửi khảo sát</button>
+      </main>
+    `);
+    await page.evaluate(() => { window.__BH_KIT_BRIDGE_VERSION__ = ''; });
+    await page.addScriptTag({ path: BRIDGE_PATH });
+    const surveyResult = await page.evaluate(async (texts) => {
+      await window.__BH_CONTENT_KIT__.executePreset('GUEST_FILL_SURVEY', { texts });
+      await window.__BH_CONTENT_KIT__.executePreset('GUEST_FILL_SURVEY', { texts });
+      return {
+        q1: document.querySelector("input[name='q1_major']")?.checked,
+        q2: document.querySelector("input[name='q2_campus'][value='2']")?.checked,
+        q3: document.querySelector("input[name='q3_utilities']")?.checked,
+        q4: document.querySelector("textarea[name='q4_question']")?.value,
+      };
+    }, PRESETS.TEXTS);
+    assert.equal(surveyResult.q1, true);
+    assert.equal(surveyResult.q2, true);
+    assert.equal(surveyResult.q3, true);
+    assert.ok(surveyResult.q4.includes('Vi mạch'));
   } finally {
     await browser.close();
   }

@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.1)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.2)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.6.1";
+  const KIT_VERSION = "1.6.2";
   if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
   window.__BH_KIT_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
@@ -27,6 +27,8 @@
 
   const DEFAULT_AGENCY_ID = "359a1839-18c7-48e2-8a68-f5f68c3375b6";
   const DEFAULT_WORKSPACE_ID = "b47477c4-13ad-44ff-8c49-f73f1837461b";
+  const PERSONAL_STUDIO_WORKSPACE_ID = "0fadf9bd-5a73-4ec0-9729-efe5767f3684";
+  const CANONICAL_TASK_1_ID = "c6453698-cf56-38c1-96d2-90ccdd985228";
 
   // Suppress floating cookie consent dialog on fresh presentation browser profiles so it never blocks bottom buttons
   try {
@@ -725,16 +727,16 @@
     if (agMatch) out.agency_id = agMatch[1];
 
     const wsMatch = path.match(/\/workspaces\/([0-9a-fA-F-]{36})/);
-    if (wsMatch) out.workspace_id = wsMatch[1];
+    if (wsMatch && wsMatch[1] !== PERSONAL_STUDIO_WORKSPACE_ID) out.workspace_id = wsMatch[1];
 
     const taskMatch = path.match(/\/tasks\/([0-9a-fA-F-]{36})/);
-    if (taskMatch) out.task_id = taskMatch[1];
+    if (taskMatch && taskMatch[1] === CANONICAL_TASK_1_ID) out.task_id = taskMatch[1];
 
     const postMatch = path.match(/\/posts\/([0-9a-fA-F-]{24,36})/);
     if (postMatch) out.post_id = postMatch[1];
 
     const qTask = search.get("taskId") || search.get("task");
-    if (qTask && qTask.length >= 20) out.task_id = qTask;
+    if (qTask && qTask === CANONICAL_TASK_1_ID) out.task_id = qTask;
 
     try {
       const lsAg = localStorage.getItem("brandhub_current_agency_id");
@@ -745,7 +747,7 @@
       if (!out.workspace_id && wsStore) {
         const parsed = JSON.parse(wsStore);
         const wid = parsed && parsed.state && (parsed.state.currentWorkspaceId || (parsed.state.currentWorkspace && parsed.state.currentWorkspace.id));
-        if (wid && /^[0-9a-fA-F-]{36}$/.test(wid)) out.workspace_id = wid;
+        if (wid && /^[0-9a-fA-F-]{36}$/.test(wid) && wid !== PERSONAL_STUDIO_WORKSPACE_ID) out.workspace_id = wid;
       }
     } catch (_) {}
 
@@ -1004,7 +1006,8 @@
         await setReactValue(editorTarget, msgText, typewriter);
       }
       const sendBtn =
-        findButtonByText(["Gửi tin nhắn", "Gửi", "Send"], document.querySelector("footer") || document, false);
+        findButtonByText(["Gửi tin nhắn", "Gửi", "Send"], document.querySelector("footer") || document, false) ||
+        document.querySelector("footer button[aria-label*='Gửi'], footer button[aria-label*='Send']");
       if (sendBtn) pulseTarget(sendBtn);
       return { ok: true, label: "Đã điền tin nhắn phối hợp" };
     }
@@ -1999,7 +2002,7 @@
     }
 
     if (presetId === "CREATOR_OPEN_FLAGSHIP_TASK") {
-      const taskId = cfg.ids?.task_id || "c6453698-cf56-38c1-96d2-90ccdd985228";
+      const taskId = CANONICAL_TASK_1_ID;
       triggerSoftRefresh(true);
       const url = new URL(window.location.href);
       if (url.searchParams.get("task") !== taskId) {
@@ -2020,7 +2023,7 @@
     // 12. SUBTASK DESCRIPTION & CRITERIA
     if (presetId === "B4_SUBTASK_NOTE") {
       const subtaskName = "Viết content";
-      const taskId = cfg.ids?.task_id;
+      const taskId = CANONICAL_TASK_1_ID;
       const panelSelector = "[data-task-scroll='detail']";
       const url = new URL(window.location.href);
       const openTask = url.searchParams.get("task");
@@ -2226,12 +2229,39 @@
 
     if (presetId === "GUEST_FILL_SURVEY") {
       const mainScope = document.querySelector("main") || document;
-      const optionBtns = Array.from(mainScope.querySelectorAll("button[type='button'], label")).filter(
-        (el) => isVisible(el) && /Vi mạch|Trí tuệ nhân tạo|TP\.HCM|Hà Nội|Đà Nẵng|5/i.test(el.textContent || "")
-      );
-      if (optionBtns[0]) optionBtns[0].click();
-      await sleep(80);
-      if (optionBtns[2]) optionBtns[2].click();
+      // Group radio/checkbox inputs by question `name` so every required question (Q1..Q3) is answered idempotently.
+      const choiceInputs = Array.from(
+        mainScope.querySelectorAll("input[type='radio'], input[type='checkbox']")
+      ).filter((inp) => {
+        const target = inp.closest("label") || inp;
+        return !inp.disabled && isVisible(target);
+      });
+      const groups = new Map();
+      for (const inp of choiceInputs) {
+        const gKey = inp.name || ("idx-" + groups.size);
+        if (!groups.has(gKey)) groups.set(gKey, []);
+        groups.get(gKey).push(inp);
+      }
+      for (const inputs of groups.values()) {
+        if (inputs.some((el) => el.checked)) continue;
+        const preferred =
+          inputs.find((el) => /Đà Nẵng|Vi mạch|Phòng Lab|Studio/i.test((el.closest("label")?.textContent || el.value || ""))) ||
+          inputs[0];
+        if (preferred) {
+          const label = preferred.closest("label");
+          if (label) label.click();
+          else preferred.click();
+          await sleep(60);
+        }
+      }
+      if (groups.size === 0) {
+        const optionBtns = Array.from(mainScope.querySelectorAll("button[type='button'], label")).filter(
+          (el) => isVisible(el) && /Vi mạch|Trí tuệ nhân tạo|TP\.HCM|Hà Nội|Đà Nẵng|Phòng Lab|Studio/i.test(el.textContent || "")
+        );
+        if (optionBtns[0]) optionBtns[0].click();
+        await sleep(80);
+        if (optionBtns[2]) optionBtns[2].click();
+      }
       const textFields = Array.from(mainScope.querySelectorAll("textarea, input[type='text']")).filter(
         (el) => isVisible(el) && !el.readOnly && !el.disabled
       );
@@ -2248,26 +2278,19 @@
     }
 
     if (presetId === "GUEST_PACKAGE_PROPOSAL") {
-      const mainScope = document.querySelector("main") || document;
-      const propBtn = findButtonByText(["Đề xuất", "Thương lượng", "Góp ý", "Propose"], mainScope, false);
-      if (propBtn) {
-        propBtn.click();
-        await sleep(220);
-      }
-      const noteBox = Array.from(document.querySelectorAll("textarea")).filter(
-        (el) => isVisible(el) && !el.readOnly && !el.disabled
-      ).pop();
       const noteText = texts.guest_package_note || "";
-      if (noteBox && noteText) {
-        await setReactValue(noteBox, noteText, typewriter);
-        return { ok: true, label: "Đã điền góp ý gói truyền thông" };
+      const decisionBar = document.querySelector("[data-testid='guest-proposal-decision-bar'], [data-tour='guestMediaPackage.decision']");
+      if (decisionBar) {
+        decisionBar.scrollIntoView({ behavior: "smooth", block: "center" });
+        const cta = decisionBar.querySelector("a, button");
+        if (cta) pulseTarget(cta);
       }
       try {
         if (navigator.clipboard && navigator.clipboard.writeText && noteText) {
           await navigator.clipboard.writeText(noteText);
         }
       } catch (_) {}
-      return { ok: true, label: "Đã sao chép ghi chú đàm phán" };
+      return { ok: true, label: "Đã cuộn tới xác nhận & chép góp ý gói" };
     }
 
     return { ok: false, error: "Chưa hỗ trợ mã thao tác: " + presetId };
