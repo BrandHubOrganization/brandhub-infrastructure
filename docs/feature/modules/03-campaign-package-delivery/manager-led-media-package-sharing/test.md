@@ -55,3 +55,16 @@ npx jest --runInBand
 - [x] Consolidates all historical PR sub-specs (`guest-sharing-manager-led`, `offering-models`, `package-simplification`, `package-quantity-input`, `package-driven-campaign-tasks`, `media-workspace-ux`) into one production-verified module specification.
 - [x] Strictly enforces the 6 canonical system roles (`Guest`, `Owner`, `Manager`, `Creator`, `Client`, `Admin`).
 - [x] Key-parallel `vi.json` + `en.json` localization and Light/Dark semantic token contrast verified across Web and Mobile.
+
+## Compact package-card actions — 2026-12-05
+Pending: custom package has details/edit/share/overflow within its footer; edit/details callbacks route to the correct package; duplicate/availability and primary select/template actions are preserved. Missing permissions/template packages do not receive edit/share controls. Sharing keeps copy-link (including clipboard failure), revoke, all five export formats and both languages. Narrow-card share label is hidden without wrapping; primary label can truncate; footer controls keep a common height. VI/EN accessible names reuse parallel keys; styles use existing semantic tokens for both themes. Test files stay under tests/unit. Run lint/type-check/build. No computer use or visual browser checks per user instruction.
+
+Local verification 2026-12-05: 20 tests passed across mediaPackageCardActions and portalBriefLoopAndPackageFit. Verified SSR footer composition and VI/EN names, role/template visibility, correct-package edit/duplicate/availability callbacks, sharing creation/reuse/revoke, clipboard-failure feedback and all five export formats in both languages using mocked requests. npm run ci passed (lint: 0 errors, existing warnings; type-check; production build). Final Vite build also passed after share-trigger alignment was finalized; generated CSS contains the named card container query and 440px breakpoint. No browser/computer-use verification was performed as explicitly requested, so actual viewport layout, hover/focus interaction and light/dark appearance were not visually exercised. Existing semantic components/tokens retained. No backend/DB changes or production operations.
+
+
+## Public share page refinement — 2026-12-05
+Verify public/signed-in CTA labels and destinations, safe redirect persistence, empty versus populated detail columns, four export formats and VI/EN language handling. Run targeted unit tests and Web CI. Browser visual verification is excluded by user preference.
+
+Local targeted verification: 35 tests passed across guestMediaPackage, businessGrowthWave2, mediaPackageCardActions and authPagesAudit. New coverage includes VI/EN labels, full share URL (query/hash), signed-in destination, empty/mixed deliverable details, PDF/DOCX/XLSX/JPG requests with anonymous credentials and language, and safe redirect consumption/rejection. No browser/computer-use visual check performed.
+
+Web CI (`npm run ci`) passed: lint 0 errors / 328 existing warnings, both TypeScript checks passed, production Vite build passed, 426 static SEO pages prerendered. Generated SEO/blog-index files restored after verification. No production changes, commit or push.

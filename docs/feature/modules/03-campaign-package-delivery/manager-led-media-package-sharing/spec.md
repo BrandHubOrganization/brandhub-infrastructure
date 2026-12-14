@@ -61,3 +61,10 @@ Streamline the commercial Media Package lifecycle from Agency template creation 
 
 - **Definition of Done:** Production code verified across backend, AI/publisher workers, Web, and Mobile; `vi.json` + `en.json` parity verified; Light/Dark mode audited; all automated verification suites in [test.md](./test.md) passing.
 - **Out of Scope:** De-scoped SRS items (livestream features, subscription plan downgrades, PayOS/VNPay/Stripe gateways, Zalo OA publishing, or copyright/plagiarism scanning).
+
+## Compact package-card actions — 2026-12-05 (local)
+Accepted sketch: Agency package-card footer contains details, edit, sharing/export, and overflow actions on one row inside the card. Keep existing role gates, template/select behavior, callbacks, sharing/export formats and languages, availability actions and manual-copy fallback. Narrow cards use an icon-only share trigger; all icon buttons have translated accessible names/tooltips. No backend/DB changes. Reuse semantic tokens in light/dark mode; add parallel mediaPackage.share.shortLabel keys in vi/en. User explicitly excludes computer use.
+
+
+## Public share page refinement — 2026-12-05
+Public proposal uses a neutral proposal label, one next-step CTA and one export menu. Signing in returns to the same share URL. Approval permissions and workspace selection remain unchanged; no auto-acceptance.

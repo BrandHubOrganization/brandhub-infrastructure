@@ -51,3 +51,15 @@
 | **Stage 2 — Technical Plan** | [plan.md](./plan.md) | Touched repositories/classes, schema invariants, data flow, build order & risks |
 | **Stage 3 — Implementation Checklist** | `task.md` (this file) | Sequential backend, frontend, mobile, i18n, theme, and observability tasks |
 | **Stage 4 — Verification Matrix** | [test.md](./test.md) | 16-case Normal/Boundary/Abnormal/Security/i18n/Theme suite & CLI commands |
+
+## Compact package-card actions — 2026-12-05
+- [x] Compose one-row card footer and move existing edit/share controls inside.
+- [x] Preserve compact sharing/export/manual-copy behavior and role/template gates.
+- [x] Update vi/en label keys; retain semantic light/dark tokens and accessible icon names.
+- [x] Run targeted tests and Web CI; document absence of browser/computer-use verification.
+
+
+## Public share page refinement — 2026-12-05
+- [x] Compact public page actions and remove duplicate promotional panels.
+- [x] Preserve proposal URL through login and conditional workspace navigation.
+- [x] Verify neutral labels, deliverable details, exports and Web checks without computer use.

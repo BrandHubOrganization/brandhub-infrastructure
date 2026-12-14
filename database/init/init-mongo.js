@@ -419,7 +419,7 @@ db.createCollection('chat_messages', {
       'senderDisplayName', 'content', 'contextType', 'clientMessageId', 'createdAt'],
     properties: {
       workspaceId: { bsonType: 'string' }, senderMemberId: { bsonType: 'string' },
-      senderUserId: { bsonType: 'string' }, senderRole: { enum: ['MANAGER', 'CREATOR', 'CLIENT'] },
+      senderUserId: { bsonType: 'string' }, senderRole: { enum: ['OWNER', 'MANAGER', 'CREATOR', 'CLIENT'] },
       senderDisplayName: { bsonType: 'string' },
       content: { bsonType: 'string', minLength: 1, maxLength: 4000 },
       richContent: { bsonType: ['object', 'null'], properties: {

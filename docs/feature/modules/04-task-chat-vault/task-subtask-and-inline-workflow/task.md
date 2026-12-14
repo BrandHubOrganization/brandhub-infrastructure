@@ -63,3 +63,20 @@
 
 - Add the authenticated readiness endpoint and serialize the real-send lifecycle.
 - Display permission, saved approvals, and prior batch status. Confirm selected groups and local delivery time before real delivery. Update both locale files and check keyboard, light, and dark presentation.
+
+
+## Client approval Kanban layout — 2026-12-04
+
+- [x] Correct explicit board track sizing and full-width column containment.
+- [x] Run static checks and relevant existing approval tests; report visual verification limit.
+
+
+### Client fit-to-width clarification — 2026-12-04
+
+- [x] Separate fluid Client grid from Manager horizontal tracks.
+- [x] Re-run approval regressions, TypeScript and affected-file lint; no browser/production operations.
+### Creator related task visibility — 2026-12-04
+
+- [x] Implement parent/subtask assignee and reviewer visibility before pagination.
+- [x] Verify reviewer-only, cancelled subtask, unrelated/workspace isolation, search intersection and `me` semantics.
+- [x] Run targeted Business regressions and validate local APIs after loading the new code.
