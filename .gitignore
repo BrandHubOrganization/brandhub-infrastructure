@@ -36,6 +36,7 @@ logs/
 # ── Local-only operational scratch ────────────────────────────
 # Machine-specific repairs, funding scripts, inventories, and verification artifacts.
 keep-local-only/
+prod-957227302183/
 
 # ── Docker local data directories ─────────────────────────────
 postgres-data/

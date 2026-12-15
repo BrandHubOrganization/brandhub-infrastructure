@@ -52,6 +52,7 @@ terraform.rc
 /loadtest/users.json
 
 # Per-host runtime files (secrets / image tags) and host-only data
+/backups/
 hosts/*/env/
 hosts/*/.env
 hosts/*/init/
