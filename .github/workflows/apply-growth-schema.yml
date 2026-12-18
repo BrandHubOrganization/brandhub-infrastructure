@@ -43,9 +43,9 @@ jobs:
             echo 'COMMIT;'
           } > "$RUNNER_TEMP/growth.sql"
           sql=$(gzip -c "$RUNNER_TEMP/growth.sql" | base64 -w0)
-          # Leave retention settings untouched on existing production data.
-          grep -v 'expireAfterSeconds' database/migrations/mongodb/2026-12-07-ab-events.js > "$RUNNER_TEMP/indexes.js"
-          echo 'if (db.ab_events.getIndexes().length < 6) throw Error("Missing indexes");' >> "$RUNNER_TEMP/indexes.js"
+          # Apply the approved 90-day retention to A/B events.
+          cat database/migrations/mongodb/2026-12-07-ab-events.js > "$RUNNER_TEMP/indexes.js"
+          echo 'if (db.ab_events.getIndexes().length < 7 || !db.ab_events.getIndexes().some(i => i.name === "idx_ab_events_ttl_90d" && Number(i.expireAfterSeconds) === 7776000)) throw Error("Missing indexes");' >> "$RUNNER_TEMP/indexes.js"
           js=$(cat "$RUNNER_TEMP/indexes.js")
           command=$(jq -cn --arg sql "$sql" --arg script "$script" --arg js "$js" \
             '{commands:["set -eu", "printf %s " + ($sql|@sh) + " | base64 -d | gzip -dc | ( " + $script + "\n)", "docker exec brandhub-mongodb mongosh --quiet --eval " + ($js|@sh)]}' )
