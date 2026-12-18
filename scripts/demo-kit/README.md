@@ -20,19 +20,19 @@ Chốt 3 cảnh Nước FPT, mỗi cảnh 7 giây. Quay logo, xoay thân và m�
 
 ## Cài đặt, đồng bộ hoặc tải lại nhanh (`v1.6.5`)
 
-1. Lấy commit mới nhất từ nhánh `develop` của `brandhub-infrastructure`.
-2. Chạy `powershell -ExecutionPolicy Bypass -File .\reload_demo_extensions.ps1` để kiểm tra mọi hồ sơ trình duyệt đã cài **FPTU Campaign Content Kit**, tự động đồng bộ nếu có bản unpacked rời bên ngoài và cập nhật dấu thời gian `manifest.json`.
+1. Dùng cùng bộ cài 1.6.5 trên cả hai máy.
+2. Giải nén vào thư mục cố định. Mở trang tiện ích trong từng hồ sơ, bật chế độ nhà phát triển và chọn Load unpacked → brandhub-demo-extension. Chỉ bật một bản Kit trên mỗi hồ sơ.
 3. Chạy `open_dual_machine_A_roles.bat` (Máy Trung) hoặc `open_dual_machine_B_roles.bat` (Máy Lộc — tự nhận diện hồ sơ `B1_Creator_Brave` & `B2_Client_Chrome` nếu đã đăng nhập sẵn, hoặc fallback sang `B1_Creator_Chrome` & `B2_Client_Edge`).
 4. Trong từng hồ sơ, mở popup **BH** trên thanh công cụ và bấm **↻ Tải lại Extension (v1.6.5)** (hoặc mở `chrome://extensions`, `brave://extensions`, `edge://extensions` bấm **Reload (`↻`)** — toàn bộ tab BrandHub đang mở sẽ tự động nâng cấp nóng lên `v1.6.5`).
 5. Kiểm tra nhãn vai trò (`Owner`, `Manager`, `Creator`, `Client`, `Admin`) trên bảng nổi **Kit** (hoặc nhấn **Alt+Shift+H** nếu bảng nổi đang ẩn).
 
 ## Kiểm tra nhanh trước giờ diễn
 
-- **Máy A · Edge `Admin`**: Mở popup **BH → tab Dữ liệu** và bấm **Reset riêng bài Tuần 3** trước khi bắt đầu buổi tập để đưa Media & Caption bài trọng điểm về `DRAFT` sạch.
+- **Máy A · Edge `Admin`**: Mở Doanh thu, Kiểm duyệt và Gói dịch vụ. Giữ nguyên trạng thái bài Tuần 3.
 - **Máy A · Chrome `Owner`**: Kiểm tra nút **Điền Gói Thạc sĩ FPT (85M)** và tab Canva 44 trang ở vị trí đầu tiên.
 - **Máy A · Brave `Manager`**: Kiểm tra tab `/tasks` có nút **Điền Mô tả & Tiêu chí Subtask** mở đúng **Viết content** của bài Tuần 3.
-- **Máy B · Brave/Chrome `Owner` (Personal) & `Creator`**: Kiểm tra đủ 5 bước Video Editor (`brief`, `production`, `editing`, `caption`, `review`), tab đầu tiên `Solo · Clip mở màn` hiển thị đúng số cảnh (3 cảnh Nước FPT), đã xác nhận kết nối 4 nền tảng + Watermark và **chỉ chuyển sang `Tự đăng sau khi dựng` khi quay thật mở màn**.
-- **Máy B · Chrome/Edge `Client` & Cửa sổ ẩn danh `Guest`**: Kiểm tra nút **Điền góp ý trả Caption** hoạt động trên cả `/portal` lẫn `/task-approvals`.
+- **Máy B · Brave/Chrome `Owner` (Personal) & `Creator`**: Kiểm tra đủ 5 bước Video Editor (`brief`, `production`, `editing`, `caption`, `review`), tab đầu tiên `Solo · Clip mở màn` hiển thị đúng số cảnh (3 cảnh Nước FPT). Giữ Duyệt trước khi đăng.
+- **Máy B · B2 Client và B3 Guest**: Kiểm tra nút góp ý ở Portal và Duyệt bài. Mở khảo sát bằng hồ sơ Guest riêng, không gửi phiếu.
 
 Để chạy bộ kiểm thử đơn vị và DOM cho Extension, chạy `node --test scripts/demo-kit/subtask-fill.test.cjs` từ thư mục `brandhub-infrastructure`.
 
