@@ -12,18 +12,29 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      CORE_INSTANCE: ${{ vars.PROD_CORE_INSTANCE_ID }}
+      CORE_REGION: ${{ vars.PROD_CORE_REGION }}
+      CORE_ACCOUNT: ${{ vars.PROD_CORE_ACCOUNT_ID }}
     steps:
+      - name: Require a verified production database target
+        shell: bash
+        run: |
+          [[ "$CORE_INSTANCE" =~ ^i-[a-f0-9]{17}$ && "$CORE_ACCOUNT" =~ ^[0-9]{12}$ && "$CORE_REGION" =~ ^[a-z]{2}-[a-z]+-[0-9]+$ ]] || {
+            echo "::error::Set verified PROD_CORE_INSTANCE_ID, PROD_CORE_ACCOUNT_ID and PROD_CORE_REGION before migration"
+            exit 1
+          }
       - uses: actions/checkout@v4
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ap-southeast-1
-          allowed-account-ids: '134875421878'
+          aws-region: ${{ env.CORE_REGION }}
+          allowed-account-ids: ${{ env.CORE_ACCOUNT }}
       - name: Apply and verify the growth schema on core
         shell: bash
         run: |
           set -euo pipefail
-          instance=i-01cba58d9f08be748
+          instance="$CORE_INSTANCE"
           script=$(cat <<'SCRIPT'
           set -eu
           docker exec -i brandhub-postgres sh -ec 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
