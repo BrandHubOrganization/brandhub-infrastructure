@@ -63,3 +63,6 @@ Provide a complete, Slack-caliber realtime Workspace communication hub (`pages/c
 
 - **Definition of Done:** Production code verified across backend, AI/publisher workers, Web, and Mobile; `vi.json` + `en.json` parity verified; Light/Dark mode audited; all automated verification suites in [test.md](./test.md) passing.
 - **Out of Scope:** De-scoped SRS items (livestream features, subscription plan downgrades, PayOS/VNPay/Stripe gateways, Zalo OA publishing, or copyright/plagiarism scanning).
+
+## Owner Chat parity — 2026-12-04 (local)
+Owner of the workspace Agency can use Chat with Manager privileges. PRIVATE and DIRECT channels still require explicit participation, including for Owner. General and PUBLIC channels remain accessible. Archived channels remain read-only; general and DIRECT channel settings remain immutable. Agency Owner without a workspace membership can send messages and appear in the member directory. No DB membership is fabricated. An additive senderRole validator migration is supplied for databases that restrict the role enum; no production changes. No new labels, layout, locale keys or theme changes.

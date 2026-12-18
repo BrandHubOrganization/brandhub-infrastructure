@@ -61,3 +61,7 @@ Unify the complete AI text authoring and safety pipeline inside the Task & Post 
 
 - **Definition of Done:** Production code verified across backend, AI/publisher workers, Web, and Mobile; `vi.json` + `en.json` parity verified; Light/Dark mode audited; all automated verification suites in [test.md](./test.md) passing.
 - **Out of Scope:** De-scoped SRS items (livestream features, subscription plan downgrades, PayOS/VNPay/Stripe gateways, Zalo OA publishing, or copyright/plagiarism scanning).
+
+### Targeted caption keyword repair and local Codex startup — 2026-12-04
+
+When the structured three-caption response contains a variant missing the mandatory selected trend keyword, preserve valid variants and regenerate only each offending variant, at most two repair attempts per variant. Keep all three required types, selected-context rules, short-platform limits and trend-evidence checks. No new moderation or partial-response contract. If repair cannot satisfy the contract, return the existing explicit failure without silently returning an invalid caption. Resolve the local Codex executable explicitly; retain isolated CLI execution, existing login, read-only sandbox and disabled shell.

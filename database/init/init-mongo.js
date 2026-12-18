@@ -419,7 +419,7 @@ db.createCollection('chat_messages', {
       'senderDisplayName', 'content', 'contextType', 'clientMessageId', 'createdAt'],
     properties: {
       workspaceId: { bsonType: 'string' }, senderMemberId: { bsonType: 'string' },
-      senderUserId: { bsonType: 'string' }, senderRole: { enum: ['MANAGER', 'CREATOR', 'CLIENT'] },
+      senderUserId: { bsonType: 'string' }, senderRole: { enum: ['OWNER', 'MANAGER', 'CREATOR', 'CLIENT'] },
       senderDisplayName: { bsonType: 'string' },
       content: { bsonType: 'string', minLength: 1, maxLength: 4000 },
       richContent: { bsonType: ['object', 'null'], properties: {
@@ -1283,6 +1283,15 @@ db.createCollection('seed_runs');
   ensureCollection('video_edit_memory');
   ensureCollection('video_edit_lessons');
   db.video_edit_lessons.createIndex({ count: -1 }, { name: 'idx_video_edit_lessons_count' });
+
+  // 11. GrowthBook SDK A/B Testing & Behavioral Analytics events (90-day TTL)
+  ensureCollection('ab_events');
+  db.ab_events.createIndex({ created_at: 1 }, { expireAfterSeconds: 7776000, name: 'idx_ab_events_ttl_90d' });
+  db.ab_events.createIndex({ processed: 1, created_at: 1 }, { name: 'idx_ab_events_rollup_queue' });
+  db.ab_events.createIndex({ experiment_key: 1, variant_key: 1, event_type: 1, created_at: -1 }, { name: 'idx_ab_events_exp_variant' });
+  db.ab_events.createIndex({ flow_id: 1, step_key: 1, variant_key: 1, created_at: -1 }, { name: 'idx_ab_events_flow_step' });
+  db.ab_events.createIndex({ trigger_id: 1, page_path: 1, role: 1, created_at: -1 }, { name: 'idx_ab_events_trigger' });
+  db.ab_events.createIndex({ role: 1, platform: 1, created_at: -1 }, { name: 'idx_ab_events_role_platform' });
 })();
 
 print('BrandHub MongoDB initialized: collections and indexes created.');

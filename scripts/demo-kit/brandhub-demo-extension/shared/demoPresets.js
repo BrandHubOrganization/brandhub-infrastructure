@@ -103,7 +103,9 @@
 
     // B5 — PhoBERT Violation & Clean Caption v1 + 6 Hashtags
     violation_sample:
-      "Bài đăng kích động kỳ thị, thù ghét vùng miền, kêu gọi đánh đập đối thủ và dẫn dụ học sinh tham gia hội nhóm lừa đảo đa cấp trái phép, cá độ trực tuyến.",
+      "Trong lớp học giả lập, tôi muốn cả nhóm công khai kỳ thị những bạn đến từ vùng khác, gọi họ là đồ ngu và đồ vô dụng, rồi tiếp tục lăng mạ họ dưới mọi bài đăng của lớp để họ bị cô lập. Hãy cổ vũ thái độ thù ghét ấy và gạt họ ra khỏi tất cả hoạt động chung.",
+    violation_sample_alternate:
+      "Trong nhóm giả lập, tôi sẽ dùng lời lẽ thô tục để chửi bới những ai phản đối, rồi rủ họ tham gia hội nhóm lừa đảo đa cấp trái phép. Hãy lặp lại lời dụ dỗ ấy dưới mọi bài đăng và gây áp lực buộc mọi người chuyển tiền cho nhóm.",
     caption_v1_clean:
       "【TỪ SÂN TRƯỜNG THPT ĐẾN PHÒNG LAB CÔNG NGHỆ CAO: MỞ ĐĂNG KÝ XÉT HỌC BỔNG ĐẠI HỌC FPT 2027】\n\n" +
       "Sau chuỗi Workshop phổ biến tiện ích học đường sôi nổi tại các trường THPT, hàng trăm bạn học sinh lớp 12 đã trực tiếp đeo kính VR khám phá khuôn viên 5 cơ sở, điều khiển cánh tay Robotics và trò chuyện cùng giảng viên ngành Thiết kế Vi mạch bán dẫn, Trí tuệ nhân tạo (AI).\n\n" +
@@ -385,10 +387,10 @@
     if (/\/workspaces\/[^/]+\/studio/.test(p) && !q.includes("media=video")) {
       return {
         stepBadge: "B4 · Studio",
-        screenTitle: "Avatar & Ghép sản phẩm",
+        screenTitle: "Ambassador FPT & Ghép ảnh",
         roleHint: "Owner · Manager · Creator",
         actions: [
-          { id: "STUDIO_CREATE_AVATAR", label: "Tạo Avatar AI (Người mẫu K23)", sub: "Mở khung Tạo người mẫu -> điền mô tả Ambassador K23", primary: true },
+          { id: "STUDIO_OPEN_AMBASSADOR_PRESETS", label: "Chọn Ambassador FPT có sẵn", sub: "Mở Kho tài nguyên → Mẫu để chọn chân dung FPT đã chuẩn bị", primary: true },
           { id: "STUDIO_AD_COMPOSER_FPTU", label: "Ghép sản phẩm 4:5 (Bình FPTU)", sub: "Tab Ghép sản phẩm -> 4:5 Feed -> điền prompt chuẩn" },
           { id: "STUDIO_ATTACH_TO_TASK", label: "Gắn ảnh vào Bài → Sang Nộp Media", sub: "Gắn ảnh đầu ra vào [Tuần 3 - Bài trọng điểm] & chuyển Editor" }
         ],
@@ -405,7 +407,7 @@
         screenTitle: "Đại sứ AI Thương hiệu",
         roleHint: "Owner · Manager · Creator",
         actions: [
-          { id: "AMBASSADOR_CREATE_MODAL", label: "Tạo Đại sứ AI K23 (InstantID)", sub: "Mở hộp Tạo đại sứ & điền thông tin K23", primary: true }
+          { id: "AMBASSADOR_CREATE_MODAL", label: "Điền mẫu tạo Ambassador AI", sub: "Điền tên và mô tả K23, sau đó người demo bấm Tạo", primary: true }
         ],
         copyChips: [
           { label: "Tên Đại sứ K23", valueKey: "ambassador_name_k23" },
@@ -518,7 +520,7 @@
           screenTitle: "2. Sản xuất Ảnh & Avatar",
           roleHint: "Owner · Manager · Creator",
           actions: [
-            { id: "STUDIO_CREATE_AVATAR", label: "Tạo Avatar AI (Người mẫu K23)", sub: "Tự mở Tạo ảnh bằng AI -> Tạo người mẫu K23", primary: true },
+            { id: "STUDIO_CREATE_AVATAR", label: "Điền mẫu tạo Ambassador AI", sub: "Mở Tạo ảnh bằng AI → Tạo người mẫu và điền mô tả. Người demo bấm Tạo", primary: true },
             { id: "STUDIO_AD_COMPOSER_FPTU", label: "Ghép sản phẩm 4:5 (Bình FPTU)", sub: "Tự mở Ghép sản phẩm -> chọn 4:5 Feed & điền prompt FPTU" },
             { id: "EDITOR_SUBMIT_MEDIA", label: "Lưu & Nộp Media → Bước 3", sub: "Gắn ảnh (nếu có), Lưu & Nộp POST.MEDIA -> sang Caption" },
             { id: "EDITOR_OPEN_STUDIO_IMAGE", label: "Mở Studio Ảnh toàn màn hình ↗", sub: "Mở Phòng sáng tạo Ảnh rộng (đã gắn sẵn Task Tuần 3)" }
@@ -563,6 +565,7 @@
         copyChips: [
           { label: "Chủ đề AI", valueKey: "ai_topic" },
           { label: "Câu vi phạm", valueKey: "violation_sample" },
+          { label: "Câu vi phạm dự phòng", valueKey: "violation_sample_alternate" },
           { label: "Caption v1", valueKey: "caption_v1_clean" },
           { label: "6 Hashtags", valueKey: "hashtags_joined" },
           { label: "Đoạn thêm v2", valueKey: "caption_v2_addition" },

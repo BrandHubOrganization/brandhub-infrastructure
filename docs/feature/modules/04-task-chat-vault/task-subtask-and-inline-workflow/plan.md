@@ -57,3 +57,16 @@ Task export accepts explicit `format=pdf|docx|xlsx`. Omitted format retains the 
 
 - Share the Business Service eligibility and final-approval rules with the read-only readiness response. Serialize real send attempts per task through the SQL outbox transaction and retain section revision checks.
 - Query readiness from the Web audience section and refresh it after an attempt. Use the shared dialog for confirmation and send the selected local date and time as an ISO instant. Add labels to both `src/i18n/locales/{vi,en}/tasks.json` files and use theme-aware primitives.
+
+
+## Client approval Kanban layout — 2026-12-04
+
+Replace mixed explicit grid-cols-1/implicit auto-columns with explicit role-dependent repeat counts and minmax(280px,1fr). Keep lane components stretched full width, with min-w-0 text containment. Reuse cn and existing Tailwind tokens; no new packages. Validate lint/type-check and existing approval tests; no computer use or production changes.
+
+
+### Client fit-to-width clarification — 2026-12-04
+
+Select a Client-only grid-cols-1 md:grid-cols-3 layout without inline minimum track widths; retain explicit minmax(280px,1fr) tracks for other roles. Keep min-w-0 and full-width card/column containment; no new libraries or strings.
+### Creator related task visibility — 2026-12-04
+
+Update Business `WorkspaceTaskReader` to combine workspace/search/status filters with an independent participant OR predicate. Use `$elemMatch` so cancelled subtask membership cannot match through another subtask. Keep one query scope for count and data; retain authorization in existing write services. Verify query composition and real local API results for both Creators; do not change task assignments. Web requires no changes.
