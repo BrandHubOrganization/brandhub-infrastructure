@@ -11,7 +11,7 @@ permissions:
 jobs:
   check-source:
     name: Main PR source
-    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
 
     steps:
