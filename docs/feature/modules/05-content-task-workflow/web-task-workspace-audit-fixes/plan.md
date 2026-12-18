@@ -1,0 +1,2 @@
+# Implementation plan
+Audit source: design-plans/web-task-workspaces-agency-personal-audit.md. Reuse the active-task store and semantic sidebar styles. Make shared section persistence drain dirty revisions before mutations, and add an explicit navigation guard. Separate reference targeting and clipboard fallbacks. Clarify section progress, preview scope, cost and structured summaries. Align newsletter readiness with server enforcement and verify Owner editor policy.

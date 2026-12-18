@@ -328,7 +328,110 @@ VALUES (
     (
         '20261106_manager_led_package_sharing',
         'Manager-led package preparation and guest sharing'
+    ),
+    (
+        '20261119_workspace_post_templates_v1',
+        'Workspace reusable post caption templates'
+    ),
+    (
+        '20261125_academy_lessons_and_telemetry_v1',
+        'BrandHub Academy lessons catalog, user progress, and watch session telemetry'
     )
 ON CONFLICT (version) DO NOTHING;
+
+-- 8. Workspace post templates & BrandHub Academy tables
+CREATE TABLE IF NOT EXISTS workspace_post_templates (
+    id           UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID         NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    title        VARCHAR(200) NOT NULL,
+    caption      TEXT         NOT NULL,
+    category     VARCHAR(60),
+    platforms    JSONB        NOT NULL DEFAULT '[]'::jsonb,
+    hashtags     JSONB        NOT NULL DEFAULT '[]'::jsonb,
+    created_by   UUID         NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    deleted_at   TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at   TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_workspace_post_templates_ws
+    ON workspace_post_templates (workspace_id, created_at DESC) WHERE deleted_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS academy_lessons (
+    id                  UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+    lesson_key          VARCHAR(120) NOT NULL UNIQUE,
+    slug                VARCHAR(120) NOT NULL,
+    global_index        INTEGER      NOT NULL,
+    course_id           VARCHAR(100) NOT NULL,
+    course_slug         VARCHAR(120) NOT NULL,
+    course_num          INTEGER      NOT NULL,
+    course_title_vi     VARCHAR(255) NOT NULL,
+    course_title_en     VARCHAR(255) NOT NULL,
+    target_role         VARCHAR(32)  NOT NULL,
+    workspace_mode      VARCHAR(32)  NOT NULL,
+    title_vi            VARCHAR(300) NOT NULL,
+    title_en            VARCHAR(300) NOT NULL,
+    summary_vi          TEXT         NOT NULL,
+    duration_sec_h      INTEGER      NOT NULL,
+    duration_sec_v      INTEGER      NOT NULL,
+    fps                 INTEGER      NOT NULL DEFAULT 60,
+    video_url_h         VARCHAR(512) NOT NULL,
+    video_url_v         VARCHAR(512) NOT NULL,
+    poster_url_h        VARCHAR(512),
+    poster_url_v        VARCHAR(512),
+    public_visible      BOOLEAN      NOT NULL DEFAULT TRUE,
+    featured_on_landing BOOLEAN      NOT NULL DEFAULT FALSE,
+    editorial_only      BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at          TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_academy_lessons_lesson_key ON academy_lessons (lesson_key);
+CREATE INDEX IF NOT EXISTS idx_academy_lessons_course_id ON academy_lessons (course_id);
+CREATE INDEX IF NOT EXISTS idx_academy_lessons_global_index ON academy_lessons (global_index);
+CREATE INDEX IF NOT EXISTS idx_academy_lessons_target_role ON academy_lessons (target_role);
+
+CREATE TABLE IF NOT EXISTS academy_user_progress (
+    id                      UUID             PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id                 UUID             NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    lesson_key              VARCHAR(120)     NOT NULL REFERENCES academy_lessons(lesson_key) ON DELETE CASCADE,
+    course_id               VARCHAR(100)     NOT NULL,
+    best_watch_seconds      INTEGER          NOT NULL DEFAULT 0,
+    last_position_sec       INTEGER          NOT NULL DEFAULT 0,
+    best_completion_percent DOUBLE PRECISION NOT NULL DEFAULT 0,
+    completed               BOOLEAN          NOT NULL DEFAULT FALSE,
+    watch_count             INTEGER          NOT NULL DEFAULT 0,
+    completed_at            TIMESTAMPTZ,
+    updated_at              TIMESTAMPTZ      NOT NULL DEFAULT now(),
+    CONSTRAINT uk_academy_user_progress_user_lesson UNIQUE (user_id, lesson_key)
+);
+CREATE INDEX IF NOT EXISTS idx_academy_user_progress_user_id ON academy_user_progress (user_id);
+CREATE INDEX IF NOT EXISTS idx_academy_user_progress_lesson_key ON academy_user_progress (lesson_key);
+
+CREATE TABLE IF NOT EXISTS academy_watch_sessions (
+    id                 UUID             PRIMARY KEY DEFAULT gen_random_uuid(),
+    session_token      VARCHAR(128)     NOT NULL UNIQUE,
+    user_id            UUID             REFERENCES users(id) ON DELETE SET NULL,
+    user_email         VARCHAR(255),
+    user_display_name  VARCHAR(255),
+    viewer_role        VARCHAR(32)      NOT NULL,
+    workspace_mode     VARCHAR(32),
+    lesson_key         VARCHAR(120)     NOT NULL REFERENCES academy_lessons(lesson_key) ON DELETE CASCADE,
+    course_id          VARCHAR(100)     NOT NULL,
+    aspect_ratio       VARCHAR(16)      NOT NULL,
+    entry_surface      VARCHAR(32)      NOT NULL,
+    watched_seconds    INTEGER          NOT NULL DEFAULT 0,
+    max_position_sec   INTEGER          NOT NULL DEFAULT 0,
+    duration_sec       INTEGER          NOT NULL,
+    completion_percent DOUBLE PRECISION NOT NULL DEFAULT 0,
+    completed          BOOLEAN          NOT NULL DEFAULT FALSE,
+    started_at         TIMESTAMPTZ      NOT NULL DEFAULT now(),
+    last_heartbeat_at  TIMESTAMPTZ      NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_academy_watch_sessions_token ON academy_watch_sessions (session_token);
+CREATE INDEX IF NOT EXISTS idx_academy_watch_sessions_started_at ON academy_watch_sessions (started_at);
+CREATE INDEX IF NOT EXISTS idx_academy_watch_sessions_last_heartbeat ON academy_watch_sessions (last_heartbeat_at);
+CREATE INDEX IF NOT EXISTS idx_academy_watch_sessions_lesson_key ON academy_watch_sessions (lesson_key);
+CREATE INDEX IF NOT EXISTS idx_academy_watch_sessions_course_id ON academy_watch_sessions (course_id);
+CREATE INDEX IF NOT EXISTS idx_academy_watch_sessions_viewer_role ON academy_watch_sessions (viewer_role);
+CREATE INDEX IF NOT EXISTS idx_academy_watch_sessions_user_id ON academy_watch_sessions (user_id);
 
 COMMIT;

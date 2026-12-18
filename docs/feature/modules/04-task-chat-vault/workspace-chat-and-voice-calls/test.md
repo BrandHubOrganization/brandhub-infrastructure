@@ -55,3 +55,9 @@ npx jest --runInBand
 - [x] Consolidates all historical PR sub-specs (`workspace-chat-collaboration`, `chat-attachments`, `chat-mention-inbox`, `chat-rich-composer`, `chat-scheduled-messages`, `chat-slash-reference`, `chat-thread-layout`, `chat-voice-calls`) into one production-verified module specification.
 - [x] Strictly enforces the 6 canonical system roles (`Guest`, `Owner`, `Manager`, `Creator`, `Client`, `Admin`).
 - [x] Key-parallel `vi.json` + `en.json` localization and Light/Dark semantic token contrast verified across Web and Mobile.
+
+## Owner Chat parity — 2026-12-04
+Pending local verification: Owner without memberId can enter general, create channels and send messages; Owner manages accessible group channels like Manager. PRIVATE/DIRECT without participation returns not-found even for Owner; foreign workspace denied. Archived channels reject writes. General/DIRECT management remains disabled. Directory page zero includes Agency Owner once, existing Owner memberships retained. Realtime schema accepts OWNER and rejects unknown roles. Existing Chat tests stay green. No visual, locale or theme changes, no browser automation requested.
+
+Local results (2026-12-04): 50 backend tests passed (ChatOwnerAccess 9, ChatOwnerDirectory 2, ChatServiceImpl 7, ChatRateLimiter 2, ChatChannelInterceptor VoiceCallSecurity 28, WorkspaceAccessService 2). Web Chat tests: 14 passed across four files. Migration verified on isolated disposable Mongo database: dry-run performs no write; APPLY adds OWNER only, repeat APPLY is no-op, existing rows/content constraints remain intact, unsupported sender role is rejected. Local brandhub migration APPLY is a no-op because its legacy validator already allows OWNER. Business restarted with compiled changes; health HTTP 200. Browser/computer-use verification not performed.
+`npm run ci` completed successfully (lint: 0 errors, 329 existing warnings; type-check and full production build passed).

@@ -73,3 +73,32 @@ npx jest --runInBand
 - [x] Consolidates all historical PR sub-specs (`subtask-role-workspaces`, `task-creator-assignment`, `task-five-state-inline-edit`, `task-structure-simplification`, `task-unsaved-confirmation`, `task-write-start`, `workspace-task-real-data`) into one production-verified module specification.
 - [x] Strictly enforces the 6 canonical system roles (`Guest`, `Owner`, `Manager`, `Creator`, `Client`, `Admin`).
 - [x] Key-parallel `vi.json` + `en.json` localization and Light/Dark semantic token contrast verified across Web and Mobile.
+
+### Newsletter delivery readiness
+
+- A caller without send permission sees both actions unavailable, even when able to edit the audience.
+- Unapproved content and design are named independently. A Personal task without Client approval can send after internal approval.
+- A test sends only to the caller. Canceling real-send confirmation sends nothing. Confirming shows the selected groups and time and submits one request with an ISO instant for scheduled delivery.
+- A prior non-cancelled batch blocks real sends. Concurrent requests for the same Newsletter serialize until the first batch is committed.
+- Check the audience controls in English and Vietnamese, with keyboard focus and both themes.
+
+
+## Client approval Kanban layout — 2026-12-04
+
+Verify static track count is three for Client and four otherwise, each minmax(280px,1fr), no implicit column sizing. At wide width columns consume available width equally; below minimum total width only board container scrolls. Existing decision/permission tests must pass. No browser verification authorized; do not claim production UI fixed until deployed.
+
+Verification 2026-12-04: 45 approval/filter/drag/UI regressions passed across five Vitest files. Updated the obsolete implicit-column source assertion to the explicit track contract. TypeScript app check and affected-component ESLint passed. The npm launcher lacks npm-prefix.js, so tools were invoked through D:/node.exe and the installed node_modules CLIs. No computer use, browser rendering, production API mutation or deployment; viewport/theme/locale visual checks remain unverified. No labels, permissions, lane mappings or motion behavior changed.
+
+
+### Client fit-to-width clarification — 2026-12-04
+
+Client desktop grid must use three fluid tracks, mobile one stacked track; Manager retains explicit minimum-width tracks and horizontal scrolling. Existing extra lanes remain rendered. Re-run the five approval/filter/drag regression files. Visual verification remains unperformed per user preference.
+
+Clarification verification: 45/45 related Vitest tests passed; affected-file ESLint and TypeScript app check passed. Client now has a fluid three-column desktop grid and stacked mobile lanes; Manager retains min-width horizontal tracks. No browser/computer use, commit, push or deploy.
+### Creator related task visibility — 2026-12-04
+
+Cover parent assignee, parent reviewer, live subtask assignee, live subtask reviewer override, cancelled-only participation, and unrelated tasks. Verify workspace/search/status/assignee conditions intersect the participant scope before pagination; count and content use identical predicates. Explicit `me` excludes reviewer-only tasks. Check local workspace `d562ff28-54fb-40fe-bc76-1c9a40381d5c` using both Creator accounts without changing assignments or review decisions.
+
+Validation: `WorkspaceTaskReaderTest` (31) and `SectionPolicyTest` (18), 49 passed, none skipped. The reader tests include a real MongoDB test using an isolated `task_visibility_test_*` database dropped in `finally`; the cases cover cancelled subtask element matching, workspace isolation, reviewer-only participation, explicit assignee filtering and paginated search.
+
+Local API verification after restarting Business: both `chontem123@gmail.com` and `winhtuan@gmail.com` receive HTTP 200 and two related task rows (social posts #1 and #3), compared with zero before the fix. The selected task's workflow and section reads return 200. No real assignments or approval decisions were changed. No computer-use, push or production operations.

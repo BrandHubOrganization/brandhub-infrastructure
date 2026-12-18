@@ -15,8 +15,8 @@ All migration files follow the date-prefixed convention `YYYY-MM-DD-<slug>.<ext>
 
 | Directory | Engine | Count | File Extensions | Safety & Idempotency Mechanism |
 | :--- | :--- | :---: | :--- | :--- |
-| `postgres/` | PostgreSQL 17 | **25** | `.sql` | Transactional `BEGIN ... COMMIT`, `lock_timeout = '5s'`, `IF NOT EXISTS`, `ON CONFLICT DO NOTHING`, immutable plan version cloning (`billing_guard_plan_version`), and tracking in `public.brandhub_schema_migrations` |
-| `mongodb/` | MongoDB 7.0 / Atlas | **8** | `.js`, `.mongosh.js` | Additive `$jsonSchema` `collMod` merges and idempotent `createIndex()` calls; **7 of 8 scripts default to dry-run (`false`)** unless an explicit `globalThis.*_APPLY = true` flag is set |
+| `postgres/` | PostgreSQL 17 | **37** | `.sql` | Transactional `BEGIN ... COMMIT`, `lock_timeout = '5s'`, `IF NOT EXISTS`, `ON CONFLICT DO NOTHING`, immutable plan version cloning (`billing_guard_plan_version`), and tracking in `public.brandhub_schema_migrations` |
+| `mongodb/` | MongoDB 7.0 / Atlas | **20** | `.js`, `.mongosh.js`, `.py` | Additive `$jsonSchema` `collMod` merges and idempotent `createIndex()` calls; recent scripts default to dry-run (`false`) unless an explicit `globalThis.*_APPLY = true` flag is set |
 | `neo4j/` | Neo4j 5.26 / Aura | **1** | `.cypher` | `CREATE INDEX ... IF NOT EXISTS` (also enforced at startup by `Neo4jTrendService.ensure_schema()` in `brandhub-ai-service`) |
 
 ---
@@ -108,12 +108,17 @@ Alphabetical filename sorting is **unsafe** on `2026-11-18` and `2026-11-22` bec
 | 22 | `2026-11-22` | [`postgres/2026-11-22-studio-single-user.sql`](postgres/2026-11-22-studio-single-user.sql) | *(4/6)* Caps `STUDIO_PRO` internal members to `1` |
 | 23 | `2026-11-22` | [`postgres/2026-11-22-plus-display-name.sql`](postgres/2026-11-22-plus-display-name.sql) | *(5/6)* Updates Agency `PLUS` display name from `"Plus / Pro"` to `"Plus"` |
 | 24 | `2026-11-22` | [`postgres/2026-11-22-admin-plan-editor.sql`](postgres/2026-11-22-admin-plan-editor.sql) | *(6/6)* Creates `billing_plan_change_log` audit table for `Admin` plan catalog edits |
-| 25 | `2026-11-23` | [`postgres/2026-11-23-studio-default-name.sql`](postgres/2026-11-23-studio-default-name.sql) | Normalizes untouched auto-generated `"Personal Studio — <name>"` labels to `"Studio — <name>"` |
-| 26 | `2026-11-24` | [`postgres/2026-11-24-studio-pro-members.sql`](postgres/2026-11-24-studio-pro-members.sql) | Sets `STUDIO_PRO` internal members back to `3` (*requires #22*) |
+| 25 | `2026-11-23` | [`postgres/2026-11-23-client-profile-brand-dna.sql`](postgres/2026-11-23-client-profile-brand-dna.sql) | Adds `client_profiles.brand_dna` (`JSONB`) for AI trend-fit and caption generation |
+| 26 | `2026-11-23` | [`postgres/2026-11-23-studio-default-name.sql`](postgres/2026-11-23-studio-default-name.sql) | Normalizes untouched auto-generated `"Personal Studio — <name>"` labels to `"Studio — <name>"` |
+| 27 | `2026-11-24` | [`postgres/2026-11-24-studio-pro-members.sql`](postgres/2026-11-24-studio-pro-members.sql) | Sets `STUDIO_PRO` internal members back to `3` (*requires #22*) |
+| 28 | `2026-11-25` | [`postgres/2026-11-25-academy-lessons-and-telemetry.sql`](postgres/2026-11-25-academy-lessons-and-telemetry.sql) | Creates `academy_lessons`, `academy_user_progress`, and `academy_watch_sessions` for BrandHub Academy |
+| 29 | `2026-11-27` | [`postgres/2026-11-27-workspace-profile-fields.sql`](postgres/2026-11-27-workspace-profile-fields.sql) | Adds `tiktok_url`, `threads_url` and widens `logo_url`/`banner_url`/`description` on `workspaces` |
+
+> *(Pre-`2026-10-29` baseline scripts in `postgres/` — `2026-10-24` through `2026-10-28`, 8 scripts — are also retained for historical traceability, bringing the directory total to **37** SQL scripts.)*
 
 ---
 
-## 5. Complete MongoDB Migration Inventory (8 Scripts)
+## 5. Complete MongoDB Migration Inventory (Post-Baseline + Recent Scripts)
 
 | # | Date | Script | Apply Guard Flag (`globalThis.*`) | Collections & Validator / Index Changes |
 | :---: | :---: | :--- | :--- | :--- |
@@ -125,6 +130,10 @@ Alphabetical filename sorting is **unsafe** on `2026-11-18` and `2026-11-22` bec
 | 6 | `2026-11-12` | [`mongodb/2026-11-12-task-partner-contacts.js`](mongodb/2026-11-12-task-partner-contacts.js) | `TASK_PARTNERS_APPLY` | Adds `partnerIds[]` and subtask acceptance criteria to `tasks` validator + `idx_tasks_partner_ids` partial index |
 | 7 | `2026-11-21` | [`mongodb/2026-11-21-engagement-mail-templates.mongosh.js`](mongodb/2026-11-21-engagement-mail-templates.mongosh.js) | `ENGAGEMENT_TEMPLATES_APPLY` | Seeds `Admin`-editable M1–M5 engagement reminder templates into `mail_templates` |
 | 8 | `2026-11-23` | [`mongodb/2026-11-23-task-finished-at.js`](mongodb/2026-11-23-task-finished-at.js) | `TASK_FINISHED_AT_APPLY` | Backfills `tasks.finishedAt` on completed tasks and builds `idx_tasks_workspace_finished_at` for role-based dashboards |
+| 9 | `2026-11-28` | [`mongodb/2026-11-28-task-target-platforms-backfill.js`](mongodb/2026-11-28-task-target-platforms-backfill.js) | `TASK_PLATFORMS_BACKFILL_APPLY` | Syncs `tasks.typeMetadata.targetPlatforms` from linked `posts.target_platforms` |
+| 10 | `2026-12-01` | [`mongodb/2026-12-01-editorial-moodboard-and-validator-sync.js`](mongodb/2026-12-01-editorial-moodboard-and-validator-sync.js) | `EDITORIAL_MOODBOARD_SYNC_APPLY` | Creates `editorial_entries`, `workspace_moodboard_items`, and 5 AI video execution/memory collections; syncs `tasks`, `task_sections`, `task_section_events`, `mail_templates`, `social_accounts` validators |
+
+> *(Pre-`2026-10-29` baseline scripts in `mongodb/` — `2026-10-22` through `2026-10-28`, 10 scripts — are also retained, bringing the directory total to **20** migration files.)*
 
 ---
 

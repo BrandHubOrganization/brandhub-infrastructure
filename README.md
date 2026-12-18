@@ -9,7 +9,7 @@ Central infrastructure-as-code, polyglot database baselines & migrations, local 
 | Subsystem | Authoritative Entry Point | Scope |
 | :--- | :--- | :--- |
 | **Security & Secret Policy** | [`SECURITY.md`](SECURITY.md) | Gitleaks `8.30.1` + `check_sensitive_paths.py`, `.githooks`, RS256 key split, `AES-256-GCM` social tokens, and KMS `RepositoryEnvelopeCrypto` |
-| **Operational Databases** | [`database/README.md`](database/README.md) | PostgreSQL 17 (`97` tables) & MongoDB 7.0 (`52` collections) init baselines, [`database/migrations/README.md`](database/migrations/README.md) (`25` PG + `8` Mongo + `1` Neo4j), [`database/backups/README.md`](database/backups/README.md), and SQL maintenance patches |
+| **Operational Databases** | [`database/README.md`](database/README.md) | PostgreSQL 17 (`101` tables) & MongoDB 7.0 (`59` collections) init baselines, [`database/migrations/README.md`](database/migrations/README.md) (`37` PG + `20` Mongo + `1` Neo4j), [`database/backups/README.md`](database/backups/README.md), and SQL maintenance patches |
 | **Local Docker Stacks** | [`docker/README.md`](docker/README.md) | `dev` & `dev-ai` Compose stacks, all 6 `compose/shared/*.yaml` fragments, [`docker/compose/seed-guide.md`](docker/compose/seed-guide.md), and local `mongo:7.0` vs. Atlas `mongosh` guide |
 | **AWS Production (`ap-southeast-1`)** | [`prod/README.md`](prod/README.md) | 5-EC2 host configurations ([`prod/hosts/README.md`](prod/hosts/README.md), [`db-backup`](prod/hosts/core/db-backup/README.md)), Terraform stacks `01-iam`–`04-storage` ([`prod/terraform/README.md`](prod/terraform/README.md)), and `k6` load tests ([`prod/loadtest/README.md`](prod/loadtest/README.md)) |
 | **GPU Workers (Vast.ai)** | [`gpu-workers/README.md`](gpu-workers/README.md) | ComfyUI + **Wan 2.2 Fun VACE 14B + Wan 2.2 S2V 14B + Qwen Image 2.1** worker bundle ([`gpu-workers/wan-vace/README.md`](gpu-workers/wan-vace/README.md)) & flow templates ([`flows/README.md`](gpu-workers/wan-vace/flows/README.md)) |
@@ -26,7 +26,7 @@ brandhub-infrastructure/
 ├── .github/workflows/            # CI/CD: secret-scanning.yml, docs-site-deploy.yml, prod-db-backup-image.yml
 ├── .githooks/                    # Local pre-commit & pre-push hooks (Gitleaks + check_sensitive_paths.py)
 ├── database/                     # Operational database manual (database/README.md)
-│   ├── init/                     # init-postgres-v2.sql (97 PG tables), init-mongo.js (52 Mongo collections), pgAdmin config
+│   ├── init/                     # init-postgres-v2.sql (101 PG tables), init-mongo.js (59 Mongo collections), pgAdmin config
 │   ├── migrations/               # Ordered migrations + database/migrations/README.md (postgres/, mongodb/, neo4j/)
 │   ├── backups/                  # Restore scripts (restore-postgres.*, restore-mongodb.*); binary dumps gitignored
 │   └── scripts/                  # Administrative SQL maintenance & demo-user reduction scripts
@@ -81,8 +81,8 @@ Optional Compose fragments under `docker/compose/shared/` (`neo4j.yaml` for Neo4
 
 | Component | Runtime / Image | Default Host Port | Notes |
 | :--- | :--- | :---: | :--- |
-| **PostgreSQL** | `postgres:17-alpine` | `5432` | Auto-runs [`database/init/init-postgres-v2.sql`](database/init/init-postgres-v2.sql) (`97` tables) on empty volume |
-| **MongoDB** | `mongo:7.0` | `27017` | Auto-runs [`database/init/init-mongo.js`](database/init/init-mongo.js) (`52` collections) on empty volume |
+| **PostgreSQL** | `postgres:17-alpine` | `5432` | Auto-runs [`database/init/init-postgres-v2.sql`](database/init/init-postgres-v2.sql) (`101` tables) on empty volume |
+| **MongoDB** | `mongo:7.0` | `27017` | Auto-runs [`database/init/init-mongo.js`](database/init/init-mongo.js) (`59` collections) on empty volume |
 | **Redis** | `redis:7.2-alpine` | `6379` | Append-only persistence + password auth |
 | **RabbitMQ** | `rabbitmq:3.12-management-alpine` | `5672` / `15672` | AMQP broker (`5672`) + Management UI (`http://localhost:15672`) |
 | **ChromaDB** | `chromadb/chroma:1.5.9` | `127.0.0.1:8000` | Included in `dev-ai` (`:8001` when running containerized `apps.yaml`) |
@@ -103,10 +103,10 @@ Optional Compose fragments under `docker/compose/shared/` (`neo4j.yaml` for Neo4
 
 Operational assets reside in [`database/`](database/README.md); entity/ERD specifications reside in [`docs/database/README.md`](docs/database/README.md):
 
-- **PostgreSQL 17 ([`database/init/init-postgres-v2.sql`](database/init/init-postgres-v2.sql))**: **97 unique tables** and **6 seeded plans** (`STUDIO_FREE`, `STUDIO_PLUS`, `STUDIO_PRO` + `BASIC`, `PLUS`, `ENTERPRISE`) settled exclusively via **SePay (VietQR)** (upgrade-only).
-- **MongoDB 7.0 ([`database/init/init-mongo.js`](database/init/init-mongo.js))**: **52 collections** with `$jsonSchema` validators and compound/TTL/partial unique indexes across **Facebook, Instagram, TikTok, and Threads**.
+- **PostgreSQL 17 ([`database/init/init-postgres-v2.sql`](database/init/init-postgres-v2.sql))**: **101 unique tables** and **6 seeded plans** (`STUDIO_FREE`, `STUDIO_PLUS`, `STUDIO_PRO` + `BASIC`, `PLUS`, `ENTERPRISE`) settled exclusively via **SePay (VietQR)** (upgrade-only).
+- **MongoDB 7.0 ([`database/init/init-mongo.js`](database/init/init-mongo.js))**: **59 collections** with `$jsonSchema` validators and compound/TTL/partial unique indexes across **Facebook, Instagram, TikTok, and Threads**.
 - **Seed & Snapshot Restore**: Synthetic seeding (`SEED_ENABLED=true`) and local dump restoration (`restore-postgres.*` / `restore-mongodb.*`) are documented in [`docker/compose/seed-guide.md`](docker/compose/seed-guide.md) and [`database/backups/README.md`](database/backups/README.md).
-- **Ordered Incremental Migrations**: All **25 PostgreSQL**, **8 MongoDB**, and **1 Neo4j** migrations—including same-day dependency orderings—are cataloged in [`database/migrations/README.md`](database/migrations/README.md).
+- **Ordered Incremental Migrations**: All **37 PostgreSQL**, **20 MongoDB**, and **1 Neo4j** migrations—including same-day dependency orderings—are cataloged in [`database/migrations/README.md`](database/migrations/README.md).
 
 ---
 

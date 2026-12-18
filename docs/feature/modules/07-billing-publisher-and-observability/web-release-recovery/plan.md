@@ -1,0 +1,2 @@
+# Web release recovery plan
+Upload hashed files under `/assets/` and `/video-space/assets/` before publishing their HTML entrypoints. Keep both asset directories out of the release cleanup so open tabs and Video Space frames can still load files from their current build. Add a statically imported error element to the root router. Use the existing DataErrorState and matching common.routeError keys in both Web locales.

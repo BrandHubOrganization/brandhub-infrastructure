@@ -51,3 +51,9 @@
 | **Stage 2 — Technical Plan** | [plan.md](./plan.md) | Touched repositories/classes, schema invariants, data flow, build order & risks |
 | **Stage 3 — Implementation Checklist** | `task.md` (this file) | Sequential backend, frontend, mobile, i18n, theme, and observability tasks |
 | **Stage 4 — Verification Matrix** | [test.md](./test.md) | 16-case Normal/Boundary/Abnormal/Security/i18n/Theme suite & CLI commands |
+
+### Targeted caption keyword repair and local Codex startup — 2026-12-04
+
+- [x] Confirm Codex CLI executable and login using a minimal local probe.
+- [x] Implement per-variant keyword repair with two-attempt cap and regression tests.
+- [x] Run caption/LLM regressions and lint; verify local generation without writing posts or charging Business credits.

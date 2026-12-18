@@ -51,3 +51,9 @@
 | **Stage 2 — Technical Plan** | [plan.md](./plan.md) | Touched repositories/classes, schema invariants, data flow, build order & risks |
 | **Stage 3 — Implementation Checklist** | `task.md` (this file) | Sequential backend, frontend, mobile, i18n, theme, and observability tasks |
 | **Stage 4 — Verification Matrix** | [test.md](./test.md) | 16-case Normal/Boundary/Abnormal/Security/i18n/Theme suite & CLI commands |
+
+## Owner Chat parity — 2026-12-04
+- [x] Update backend channel access, sender metadata and directory.
+- [x] Accept Owner realtime messages in Web.
+- [x] Test Owner management, private/DM boundaries, cross-workspace denial, memberless sending and directory deduplication.
+- [x] Run related backend tests, Web unit tests, lint and typecheck. No production deployment.

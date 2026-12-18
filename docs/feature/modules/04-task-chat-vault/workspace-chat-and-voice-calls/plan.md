@@ -45,3 +45,6 @@ Consolidates the technical architecture for `workspace-chat-collaboration`, `cha
 ## 6. Engineering Risks & Mitigations
 
 - **Scheduled Message Sender Removed Before Send Time:** Dispatcher re-validates Workspace & channel membership at fire time; if removed, cancels scheduled message without posting.
+
+## Owner Chat parity — 2026-12-04
+Reuse WorkspaceAccessService ownership validation; allow OWNER without memberId in ChatChannelAccess and include OWNER in channel management. Preserve canRead membership checks. Use a shared senderMemberId metadata fallback to userId for membership-free Owners, retaining UUID/string API compatibility (authorization always uses userId). Include Agency Owner in directory page zero and retain explicit Owner membership rows. Accept OWNER in Web realtime schema. Update fresh-init senderRole enum and add an idempotent metadata-only Mongo migration; preserve permissive legacy schemas and all unrelated validators. No changes to vi/en locales or UI styles.

@@ -2,7 +2,7 @@
 
 > Navigation: [← Knowledge Base Hub](../../index.md) · [← Database Hub](../README.md) · [ERD Entity Descriptions](./erd-entity-descriptions.md)
 >
-> **STATUS: IMPLEMENTED IN V2/V3 BASELINE** — Áp dụng chính thức trong `database/init/init-postgres-v2.sql` (**97 bảng PostgreSQL**) và `database/init/init-mongo.js` (**52 collections MongoDB**) theo mô hình `Agency → Workspace → Media Package → Media Campaign → Task → Post`.
+> **STATUS: IMPLEMENTED IN V2/V3 BASELINE** — Áp dụng chính thức trong `database/init/init-postgres-v2.sql` (**101 bảng PostgreSQL**) và `database/init/init-mongo.js` (**59 collections MongoDB**) theo mô hình `Agency → Workspace → Media Package → Media Campaign → Task → Post`.
 > Nguồn nghiệp vụ: [11-data-entities-glossary.md](../../ba/11-data-entities-glossary.md), [BA Overview](../../ba/README.md).
 
 ---
@@ -13,8 +13,8 @@ Hệ thống vận hành trên kiến trúc đa cơ sở dữ liệu (5-engine p
 
 | Storage | Role | Service sử dụng |
 |---|---|---|
-| **PostgreSQL 17** | Primary ACID store (**97 tables**) cho identity, tổ chức (`Agency`/`Workspace`/`Client`), thương mại (`Package`/`Campaign`), Billing V3 (**SePay VietQR**), AI Credit Wallets, Product Video Production, Storage Quota/Drive Sync, Mail Delivery & immutable audit | `brandhub-business-service` |
-| **MongoDB 7.0** | Primary document store (**52 collections**) cho thực thi nội dung (`Task`, `TaskSection`, `Post`, `Material`, `Survey`, `Chat`, `VideoProject`), monitoring & operational logs | `brandhub-business-service`, `brandhub-ai-service`, `brandhub-publisher-service` |
+| **PostgreSQL 17** | Primary ACID store (**101 tables**) cho identity, tổ chức (`Agency`/`Studio`/`Workspace`/`Client`), Workspace Post Templates, thương mại (`Package`/`Campaign`), Billing V3 (**SePay VietQR**), AI Credit Wallets, Product Video Production, Storage Quota/Drive Sync, Mail Delivery & Engagement Reminders, BrandHub Academy & Watch Telemetry, immutable audit | `brandhub-business-service` |
+| **MongoDB 7.0** | Primary document store (**59 collections**) cho thực thi nội dung (`Task`, `TaskSection`, `Moodboard`, `Post`, `Material`, `Survey`, `Chat`, `EditorialEntry`, `VideoProject`), AI Video Execution Journals (`product_video_*`, `video_edit_*`), monitoring & operational logs | `brandhub-business-service`, `brandhub-ai-service`, `brandhub-publisher-service` |
 | **Redis 7** | Ephemeral coordination & cache layer (JWT blacklist, Gateway rate-limit, OAuth state, trend ZSET, publisher lock) — không lưu primary data | Tất cả 4 backend services |
 | **ChromaDB** | HNSW 384-d vector store cho Brand RAG (`client_{clientId}`) & trend chunks | `brandhub-ai-service` |
 | **Neo4j 5** | Knowledge Graph cho Trend Centrality (`:Trend`, `:User`) & GraphRAG 1–2 hop traversal | `brandhub-ai-service` |
@@ -154,13 +154,15 @@ workspace_members.client_profile_id → client_profiles.id (nullable, chỉ set 
 
 **`task_approvals` tách collection riêng, KHÔNG inline** — lý do trực tiếp từ rule nghiệp vụ (`FR 3.6.9`): khi Task bị reject sẽ quay về bước `Creator` đầu tiên, nhưng toàn bộ nhật ký duyệt và nhận xét của các vòng trước phải **giữ nguyên**. Collection là append-only; `tasks.approvalRound` tăng mỗi lần resubmit, và mỗi approval lưu round tương ứng.
 
-### 4.5 MongoDB — Collections cốt lõi (đổi tên/mở rộng từ V1; danh mục đủ 52 collections xem [erd-entity-descriptions.md](./erd-entity-descriptions.md))
+### 4.5 MongoDB — Collections cốt lõi (đổi tên/mở rộng từ V1; danh mục đủ 59 collections xem [erd-entity-descriptions.md](./erd-entity-descriptions.md))
 
 | Collection | Đổi so với V1 | Lý do |
 |---|---|---|
 | `tasks` | **THAY** `posts` — đa loại công việc | Post giờ chỉ là 1 `type` của Task; Campaign work item được chống trùng bằng partial unique index |
 | `event_plans` / `press_recommendations` | **MỚI**, nội dung chuyên biệt của Task | Không tạo module vận hành sự kiện hoặc booking báo chí |
 | `task_approvals` | **MỚI**, tách từ `posts.approvalHistory[]` | Giữ lịch sử approve khi reject (`FR 3.6.9`) |
+| `workspace_moodboard_items` | **MỚI** — kho ghim tham khảo & moodboard dùng chung theo Workspace/Campaign/Task | |
+| `editorial_entries` | **MỚI** — kho CMS khóa học/bài giảng Academy & bài viết blog SEO công khai | |
 | `posts` | **GIỮ nhưng đổi nghĩa** — bài gắn Task lên lịch / đã publish | Tách "đang sản xuất" (`tasks`) khỏi "xuất bản mạng xã hội" (`posts`) |
 | `content_requests` | **ĐỔI state machine** — `PENDING → IN_PROGRESS → ACCEPTED / DENIED / CANCELLED` | `FR 3.5.10`–`3.5.13` |
 | `materials` / `material_folders` / `material_versions` | **MỚI** — kho tư liệu RAW vs Retouched & Brand Reference (`FR 3.6.11`–`3.6.19`) | |
@@ -169,7 +171,7 @@ workspace_members.client_profile_id → client_profiles.id (nullable, chỉ set 
 | `survey_responses` | **MỚI** — câu trả lời khảo sát (`FR 3.6.26`) | Tách riêng vì high write throughput |
 | `mail_templates` | **MỚI** — mẫu email CRUD + gửi (`FR 3.6.28`–`3.6.32`) | |
 | `social_accounts` | 4 nền tảng chuẩn: `FACEBOOK`, `INSTAGRAM`, `TIKTOK`, `THREADS` (`FR 3.8.1`) | |
-| `knowledge_documents`, `ai_usage_logs`, `publish_logs`, `notifications` | Giữ nguyên phân tách theo service | Xem [Service Boundaries](../../architecture/service-boundaries.md) |
+| `knowledge_documents`, `ai_usage_logs`, `product_video_*`, `video_edit_*`, `publish_logs`, `notifications` | Giữ nguyên phân tách theo service | Xem [Service Boundaries](../../architecture/service-boundaries.md) |
 
 ---
 
@@ -200,14 +202,14 @@ Xem chi tiết tại [DA-E06-06 — Redis Key Patterns](../redis-cache/redis-key
 
 ---
 
-## 7. Sơ đồ tổng quan cốt lõi V2 (Danh mục đầy đủ 97 PG + 52 Mongo xem `erd-entity-descriptions.md`)
+## 7. Sơ đồ tổng quan cốt lõi V2/V3 (Danh mục đầy đủ 101 PG + 59 Mongo xem `erd-entity-descriptions.md`)
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
 │                          business-service                                │
 │                                                                          │
-│  PostgreSQL (97 tables)                  MongoDB (49 collections)        │
-│  ── Identity ──                          ├── tasks                       │
+│  PostgreSQL (101 tables)                 MongoDB (51 collections)        │
+│  ── Identity ──                          ├── tasks / moodboard_items     │
 │  ├── users                               ├── task_approvals              │
 │  ├── user_oauth_providers                ├── task_sections / versions    │
 │  ├── user_refresh_tokens                 ├── posts / post_versions       │
@@ -215,18 +217,18 @@ Xem chi tiết tại [DA-E06-06 — Redis Key Patterns](../redis-cache/redis-key
 │  ── Organization ──                      ├── materials / folders         │
 │  ├── agencies                            ├── watermark_presets           │
 │  ├── agency_members                      ├── surveys / survey_responses  │
-│  ├── agency_invitations                  ├── mail_templates              │
-│  ├── workspaces                          ├── social_accounts             │
-│  ├── workspace_members                   ├── chat_channels / messages    │
-│  ├── workspace_invitations               ├── video_projects              │
-│  ├── workspace_templates                 └── notifications               │
-│  ├── client_profiles                                                     │
-│  ── Commerce & Collaborators ──          Redis (auth & session state)    │
-│  ├── media_packages                                                      │
+│  ├── agency_invitations                  ├── editorial_entries           │
+│  ├── workspaces / post_templates         ├── mail_templates              │
+│  ├── workspace_members                   ├── social_accounts             │
+│  ├── workspace_invitations               ├── chat_channels / messages    │
+│  ├── workspace_templates                 ├── video_projects              │
+│  ├── client_profiles                     └── notifications               │
+│  ── Commerce, Academy & Collaborators ──                                 │
+│  ├── media_packages                      Redis (auth & session state)    │
 │  ├── workspace_media_packages                                            │
 │  ├── media_campaigns                                                     │
-│  ├── third_party_collaborators                                           │
-│  ├── campaign_collaborators                                              │
+│  ├── third_party_collaborators / campaign_collaborators                  │
+│  ├── academy_lessons / academy_user_progress / academy_watch_sessions    │
 │  ── Billing (SePay) & AI Credits ──                                      │
 │  ├── subscription_plans                                                  │
 │  ├── agency_subscriptions / billing_orders / billing_payments            │
@@ -236,10 +238,11 @@ Xem chi tiết tại [DA-E06-06 — Redis Key Patterns](../redis-cache/redis-key
 │  └── audit_logs                                                          │
 ├──────────────────────────────────────────────────────────────────────────┤
 │                            ai-service                                    │
-│  MongoDB (2 collections)              ChromaDB + Neo4j + Redis           │
+│  MongoDB (7 collections)              ChromaDB + Neo4j + Redis           │
 │  ├── knowledge_documents              ├── client_{clientId} (384d HNSW)  │
-│  └── ai_usage_logs                    ├── Neo4j Trend Knowledge Graph    │
-│                                       └── trends:vn:{date}:{cat}         │
+│  ├── ai_usage_logs                    ├── Neo4j Trend Knowledge Graph    │
+│  ├── product_video_executions / refs  └── trends:vn:{date}:{cat}         │
+│  └── video_edit_executions / memory / lessons                            │
 ├──────────────────────────────────────────────────────────────────────────┤
 │                         publisher-service                                │
 │  MongoDB (1 collection)                                                  │
@@ -249,24 +252,27 @@ Xem chi tiết tại [DA-E06-06 — Redis Key Patterns](../redis-cache/redis-key
 
 ---
 
-## 8. Mở rộng V3 trong Production Baseline (97 PG Tables + 52 Mongo Collections)
+## 8. Mở rộng V3 trong Production Baseline (101 PG Tables + 59 Mongo Collections)
 
-Ngoài 4 nhóm cốt lõi ở mục 4, baseline hiện hành trong `database/init/init-postgres-v2.sql` và `database/init/init-mongo.js` đã hoàn thiện thêm 5 phân hệ mở rộng:
+Ngoài 4 nhóm cốt lõi ở mục 4, baseline hiện hành trong `database/init/init-postgres-v2.sql` và `database/init/init-mongo.js` đã hoàn thiện thêm 6 phân hệ mở rộng:
 
 1. **Billing V3 — 6 Gói Studio/Agency & Chu kỳ giá (`29 bảng PG`)**:
    - Mở rộng `subscription_plans` thành 2 dòng sản phẩm: **Studio** (`STUDIO_FREE`, `STUDIO_PLUS`, `STUDIO_PRO`) và **Agency** (`BASIC`, `PLUS`, `ENTERPRISE`), quản lý giá theo chu kỳ tháng/năm tại `billing_plan_cycle_prices` và lịch sử chỉnh sửa cấu hình gói của `Admin` tại `billing_plan_change_log`.
    - Cổng thanh toán chuẩn hóa duy nhất qua **SePay (VietQR)** (`billing_orders` → `billing_payment_attempts` → `billing_payment_events` → `billing_payments` → `billing_order_fulfillments`), chỉ hỗ trợ nâng cấp gói (`FR 3.9.1`, không có luồng hạ cấp).
-2. **Product Video Production & Studio (`7 bảng PG` + `4 collections Mongo`)**:
+2. **Product Video Production, Video Studio & AI Execution Journals (`7 bảng PG` + `9 collections Mongo`)**:
    - Trạng thái điều phối render, storyboard JSONB, báo giá credit và khóa thuê bao worker nằm trên PostgreSQL (`product_video_productions`, `product_video_plans`, `product_video_quotes`, `product_video_attempts`, `product_video_requests`) gắn trực tiếp FK `reservation_id → ai_credit_reservations`.
-   - Timeline dự án dựng phim và AI Auto-Edit nằm trên MongoDB (`video_projects`, `video_project_assets`, `video_project_upload_sessions`, `video_auto_edits`), liên kết qua soft-ref `product_video_productions.project_id`.
-3. **Storage Quota, Client Vault, Envelope Encryption & Google Drive Sync (`17 bảng PG` + `8 collections Mongo`)**:
+   - Timeline dự án dựng phim, AI Auto-Edit và nhật ký thực thi bền vững nằm trên MongoDB (`video_projects`, `video_project_assets`, `video_project_upload_sessions`, `video_auto_edits`, `product_video_executions`, `product_video_references`, `video_edit_executions`, `video_edit_memory`, `video_edit_lessons`), liên kết qua soft-ref `product_video_productions.project_id`.
+3. **BrandHub Academy, Editorial CMS, Post Templates & Shared Moodboard (`4 bảng PG` + `2 collections Mongo`)**:
+   - Danh mục khóa học/bài giảng video theo vai trò, tiến độ học tập và heartbeat phiên xem nằm trên PostgreSQL (`academy_lessons`, `academy_user_progress`, `academy_watch_sessions`), liên kết mềm với kho xuất bản nội dung/blog SEO công khai tại MongoDB `editorial_entries` (`lesson_key = entryId`).
+   - Kho mẫu caption tái sử dụng theo Workspace lưu tại `workspace_post_templates` (PG), trong khi bảng ghim tư liệu tham khảo đa nguồn lưu tại `workspace_moodboard_items` (MongoDB).
+4. **Storage Quota, Client Vault, Envelope Encryption & Google Drive Sync (`17 bảng PG` + `8 collections Mongo`)**:
    - Tách bạch dung lượng của Agency (`agency_storage_usage`, `agency_storage_reservations`) và kho tư liệu riêng của `Client` (`client_vault_storage_usage`, `client_vault_quota_releases`, `client_vault_shares`), hỗ trợ mua thêm gói dung lượng qua `storage_addon_plans` / `storage_addon_subscriptions`.
    - Đồng bộ dung lượng bất đồng bộ an toàn từ MongoDB `material_audit_outbox` sang PostgreSQL `material_audit_receipts`, kết hợp đồng bộ 2 chiều Google Drive (`agency_drive_connections`, `workspace_drive_folders`, `repository_drive_*`).
    - Toàn bộ khóa bọc dữ liệu S3/Vault sử dụng mã hóa phong bì KMS `RepositoryEnvelopeCrypto` (`ALG_AES_256_GCM_HKDF_SHA512_COMMIT_KEY`) lưu metadata cipher trên `materials` và `material_folders`.
-4. **Mail Batches, Newsletter Quota & Engagement Reminders (`7 bảng PG` + `2 collections Mongo`)**:
+5. **Mail Batches, Newsletter Quota & Engagement Reminders (`7 bảng PG` + `2 collections Mongo`)**:
    - Mẫu thiết kế HTML nằm ở MongoDB (`mail_templates`, `mail_recipient_groups`), trong khi hàng đợi phát tán hàng loạt dùng `FOR UPDATE SKIP LOCKED` trên PostgreSQL (`mail_batches`, `mail_deliveries`, `mail_send_quota`, `mail_suppressions`, `newsletter_usage`) kèm lịch nhắc tương tác chiến dịch tại `engagement_reminders`.
-5. **Realtime In-App Notifications (`LISTEN/NOTIFY`) & Infrastructure Monitoring**:
-   - Bảng `user_notifications` gắn PostgreSQL trigger `trg_user_notifications_Insert` phát sự kiện `pg_notify('user_notifications_channel', ...)` để đẩy thông báo thời gian thực qua WebSocket STOMP tới đúng người dùng mà không cần polling.
+6. **Realtime In-App Notifications (`LISTEN/NOTIFY`) & Infrastructure Monitoring**:
+   - Bảng `user_notifications` gắn PostgreSQL trigger `trg_user_notification_notify` phát sự kiện `pg_notify('user_notification', ...)` để đẩy thông báo thời gian thực qua WebSocket STOMP tới đúng người dùng mà không cần polling.
    - Bốn collection `monitoring_servers`, `monitoring_collectors`, `monitoring_enrollments`, `monitoring_health_targets` phục vụ trang giám sát sức khỏe hạ tầng của `Admin` (`FR 3.10.3`).
 
 ---
@@ -276,6 +282,6 @@ Ngoài 4 nhóm cốt lõi ở mục 4, baseline hiện hành trong `database/ini
 - [x] Document liệt kê thay đổi entity V1 → V2/V3, giữ nguyên rule phân chia PostgreSQL / MongoDB / Redis / ChromaDB / Neo4j
 - [x] Agency/Workspace/Package/Campaign/Task entity mapped với lý do PostgreSQL/MongoDB
 - [x] Chốt 3 quyết định thiết kế cốt lõi (`client_profiles` tách bảng, `media_packages` gộp 1 bảng, `tasks` chung + `task_approvals` append-only)
-- [x] Cross-DB reference strategy mở rộng cho entity V2/V3 (bao gồm `product_video_productions` ↔ `video_projects` và `material_audit_outbox` ↔ `material_audit_receipts`)
-- [x] Đồng bộ thực thi trực tiếp trong `database/init/init-postgres-v2.sql` (97 bảng) và `database/init/init-mongo.js` (52 collections)
-- [x] Third-party Collaborator module (N-N), SePay Billing V3, Client Vault & `LISTEN/NOTIFY` được tài liệu hóa đầy đủ
+- [x] Cross-DB reference strategy mở rộng cho entity V2/V3 (bao gồm `product_video_productions` ↔ `video_projects`, `academy_lessons` ↔ `editorial_entries`, và `material_audit_outbox` ↔ `material_audit_receipts`)
+- [x] Đồng bộ thực thi trực tiếp trong `database/init/init-postgres-v2.sql` (101 bảng) và `database/init/init-mongo.js` (59 collections)
+- [x] Third-party Collaborator module (N-N), SePay Billing V3, BrandHub Academy, Client Vault & `LISTEN/NOTIFY` được tài liệu hóa đầy đủ
