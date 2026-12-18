@@ -1,12 +1,12 @@
 /**
- * FPTU Campaign Content Kit — Minimalist In-Tab Quick-Fill Pill (ISOLATED World · v1.6.3)
+ * FPTU Campaign Content Kit — Minimalist In-Tab Quick-Fill Pill (ISOLATED World · v1.6.5)
  * Multi-browser (Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, Firefox 128+) with self-healing
  * MAIN-world bridge injection, double-click safety lock, and 0ms SPA route transitions.
  */
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.6.3";
+  const KIT_VERSION = "1.6.5";
   if (window.__BH_INTAB_VERSION__ === KIT_VERSION && document.getElementById("bh-content-kit-host")) return;
   if (typeof window.__BH_INTAB_CLEANUP__ === "function") {
     try {
@@ -929,7 +929,7 @@
   }
 
   function checkRouteChange() {
-    void refreshRole();
+    if (!document.hidden) void refreshRole();
     if (checkAutoReopenFlag()) return;
     const curVideoDom = /\/workspaces\/[^/]+\/editor/.test(window.location.pathname || "")
       ? detectVideoDomInTab()

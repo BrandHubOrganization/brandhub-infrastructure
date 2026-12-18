@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.3)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.5)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.6.3";
+  const KIT_VERSION = "1.6.5";
   if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
   window.__BH_KIT_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
@@ -60,13 +60,13 @@
   }
 
   // Dual-Machine Zero-Flicker Auto-Sync (A6): invalidates React Query caches silently on window focus
-  let lastSoftRefreshAt = 0;
+  let lastSoftRefreshAt = Date.now();
   let presetRunningCount = 0;
   let lastPresetFinishedAt = 0;
   function triggerSoftRefresh(force) {
     const now = Date.now();
     if (!force && (presetRunningCount > 0 || now - lastPresetFinishedAt < 1800)) return false;
-    if (!force && now - lastSoftRefreshAt < 2500) return false;
+    if (!force && (document.hidden || now - lastSoftRefreshAt < 15000)) return false;
     if (!force) {
       const ae = document.activeElement;
       if (
@@ -86,7 +86,7 @@
     lastSoftRefreshAt = now;
     try {
       window.dispatchEvent(new CustomEvent("bh:soft-refresh"));
-      window.dispatchEvent(new CustomEvent("brandhub:tasks-updated", { detail: {} }));
+      // Editor and approval screens already listen to bh:soft-refresh.
       return true;
     } catch (_) {
       return false;
@@ -2345,7 +2345,9 @@
     } catch (_) {}
   }
 
+  let roleRetryAfter = 0;
   async function fetchScopedRole(kind, id, session) {
+    if (Date.now() < roleRetryAfter) return null;
     if (!id || !session) return null;
     try {
       const base = kind === "agency" ? "agencies" : "workspaces";
@@ -2353,6 +2355,10 @@
         headers: { Authorization: "Bearer " + session.accessToken },
         signal: AbortSignal.timeout(5000)
       });
+      if (response.status === 429) {
+        const retry = Number(response.headers.get("Retry-After"));
+        roleRetryAfter = Date.now() + 1000 * (retry > 0 ? retry : 60);
+      }
       if (!response.ok) return null;
       const { data } = await response.json();
       if (readCurrentSession()?.user.id !== session.user.id) return null;
@@ -2371,6 +2377,8 @@
     const session = readCurrentSession();
     if (!session) return "Guest";
     if (session.systemRole === "ADMIN") return "Admin";
+    // Wait for the system role on admin pages. No agency lookup during login.
+    if (/^\/(admin|login|dashboard)(?:\/|$)/.test(path)) return null;
 
     const scope = path.match(/^\/(workspaces|agency)\/([^/]+)(?:\/|$)/);
     if (scope) {

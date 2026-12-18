@@ -30,8 +30,8 @@ const PRESETS = globalThis.__BH_DEMO_PRESETS__;
 test('manifest and presets agree on the demo kit version and popup reflects 3-scene Nước FPT flow', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   const popupJs = fs.readFileSync(path.join(EXT_DIR, 'popup/popup.js'), 'utf8');
-  assert.equal(manifest.version, '1.6.3');
-  assert.equal(PRESETS.VERSION, '1.6.3');
+  assert.equal(manifest.version, '1.6.5');
+  assert.equal(PRESETS.VERSION, '1.6.5');
   assert.equal(manifest.version, PRESETS.VERSION);
   assert.ok(popupJs.includes('3 cảnh quay Nước FPT'));
   assert.ok(popupJs.includes('res.sceneCount'));
@@ -631,4 +631,55 @@ test('production navigation and permissions for all six roles', () => {
   for (const {route} of PRESETS.DEMO_LINKS) {
     assert.doesNotMatch(PRESETS.resolveRoute(route), /[{}]|\/\/|=[&$]/);
   }
+});
+
+test('Creator can sync review but internal approval stays with Owner and Manager', () => {
+  const path = '/workspaces/' + PRESETS.DEFAULT_IDS.workspace_id + '/editor';
+  for (const task of ['task_id', 'video_task_id']) {
+    const query = '?taskId=' + PRESETS.DEFAULT_IDS[task] + '&step=review';
+    for (const role of ['Owner', 'Manager', 'Creator', 'Client', 'Admin', 'Guest']) {
+      const actions = PRESETS.matchScreenContext(path, query, role).actions.map(a => a.id);
+      assert.equal(actions.includes('B8_INTERNAL_APPROVE'), ['Manager', 'Owner'].includes(role));
+      if (role === 'Creator') assert.ok(actions.includes('EDITOR_SYNC_REVIEW'));
+    }
+  }
+});
+
+test('launchers retain the tab order with a cooldown between heavy editor loads', () => {
+  for (const machine of ['A', 'B']) {
+    const script = fs.readFileSync(path.join(__dirname, 'open_dual_machine_' + machine + '_roles.bat'), 'utf8');
+    const launches = script.split(/\r?\n/).filter(line => line.startsWith('start "" '));
+    assert.equal(launches.length, machine === 'A' ? 12 : 11);
+    assert.equal(launches.filter(x => x.includes('--new-window')).length, machine === 'A' ? 4 : 3);
+    assert.equal((script.match(/timeout \/t /g) || []).length, launches.length - 1);
+    if (machine === 'A') assert.equal((script.match(/timeout \/t 65 /g) || []).length, 4);
+    if (machine === 'B') {
+      assert.equal((script.match(/timeout \/t 65 /g) || []).length, 6);
+      assert.deepEqual(launches.slice(-7).map(x => x.match(/step=(\w+)/)?.[1] || (x.includes('/studio?') ? 'studio' : 'calendar')),
+        ['production','brief','studio','production','caption','review','calendar']);
+    }
+  }
+});
+
+test('admin bootstrap and rate-limited tabs do not repeatedly probe workspace roles', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.route('**/*', route => route.fulfill({contentType:'text/html',body:'<main></main>'}));
+    await page.goto('http://localhost:3000/admin');
+    await page.addScriptTag({path: BRIDGE_PATH});
+    const calls = await page.evaluate(async () => {
+      localStorage.setItem('brandhub-auth', JSON.stringify({state:{user:{id:'demo'},accessToken:'fixture',isAuthenticated:true}}));
+      let n = 0;
+      window.fetch = async () => { n++; return new Response('', {status:429, headers:{'Retry-After':'60'}}); };
+      const kit = window.__BH_CONTENT_KIT__;
+      await kit.getCurrentRole();
+      const before = n;
+      history.pushState({}, '', '/workspaces/test/tasks');
+      await kit.getCurrentRole();
+      await kit.getCurrentRole();
+      return [before,n];
+    });
+    assert.deepEqual(calls,[0,1]);
+  } finally { await browser.close(); }
 });

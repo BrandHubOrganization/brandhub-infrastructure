@@ -73,7 +73,7 @@ if not defined B2_EXE (
 )
 
 echo [MAY B - TV PHAI] %APP_URL%
-echo Thu muc nap Kit mot lan (v1.6.3): "%EXT_DIR%"
+echo Thu muc nap Kit mot lan (v1.6.5): "%EXT_DIR%"
 if /i "%CHECK%"=="--check" (
     echo B2_Client: "%B2_EXE%" --user-data-dir="%B2_PROFILE%"
     echo B1_Creator: "%B1_EXE%" --user-data-dir="%B1_PROFILE%"
@@ -83,9 +83,45 @@ if /i "%CHECK%"=="--check" (
 
 start "" "%B3_EXE%" --user-data-dir="%B3_PROFILE%" --load-extension="%EXT_DIR%" --no-first-run --no-default-browser-check --new-window "%APP_URL%/public/surveys/khao-sat-chon-nganh-fptu-2027"
 if errorlevel 1 exit /b 1
-start "" "%B2_EXE%" --user-data-dir="%B2_PROFILE%" --no-first-run --no-default-browser-check --new-window "%APP_URL%/workspaces/%WS_ID%/task-approvals?task=%TASK_ID%" "%APP_URL%/workspaces/%WS_ID%/portal" "%APP_URL%/workspaces/%WS_ID%/library"
+echo Dang cho 20 giay truoc khi mo tab ke tiep...
+timeout /t 20 /nobreak >nul || exit /b 1
+start "" "%B2_EXE%" --user-data-dir="%B2_PROFILE%" --no-first-run --no-default-browser-check --new-window "%APP_URL%/workspaces/%WS_ID%/task-approvals?task=%TASK_ID%"
 if errorlevel 1 exit /b 1
-start "" "%B1_EXE%" --user-data-dir="%B1_PROFILE%" --no-first-run --no-default-browser-check --new-window "%APP_URL%/workspaces/%PERSONAL_WS_ID%/editor?taskId=%SOLO_TASK_ID%&step=production" "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=brief" "%APP_URL%/workspaces/%WS_ID%/studio?media=image&taskId=%TASK_ID%" "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=production" "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=caption" "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=review" "%APP_URL%/workspaces/%WS_ID%/calendar"
+echo Dang cho 20 giay truoc khi mo tab ke tiep...
+timeout /t 20 /nobreak >nul || exit /b 1
+start "" "%B2_EXE%" --user-data-dir="%B2_PROFILE%" --no-first-run --no-default-browser-check "%APP_URL%/workspaces/%WS_ID%/portal"
+if errorlevel 1 exit /b 1
+echo Dang cho 20 giay truoc khi mo tab ke tiep...
+timeout /t 20 /nobreak >nul || exit /b 1
+start "" "%B2_EXE%" --user-data-dir="%B2_PROFILE%" --no-first-run --no-default-browser-check "%APP_URL%/workspaces/%WS_ID%/library"
+if errorlevel 1 exit /b 1
+echo Dang cho 20 giay truoc khi mo tab ke tiep...
+timeout /t 20 /nobreak >nul || exit /b 1
+start "" "%B1_EXE%" --user-data-dir="%B1_PROFILE%" --no-first-run --no-default-browser-check --new-window "%APP_URL%/workspaces/%PERSONAL_WS_ID%/editor?taskId=%SOLO_TASK_ID%&step=production"
+if errorlevel 1 exit /b 1
+echo Dang cho 65 giay truoc khi mo tab ke tiep...
+timeout /t 65 /nobreak >nul || exit /b 1
+start "" "%B1_EXE%" --user-data-dir="%B1_PROFILE%" --no-first-run --no-default-browser-check "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=brief"
+if errorlevel 1 exit /b 1
+echo Dang cho 65 giay truoc khi mo tab ke tiep...
+timeout /t 65 /nobreak >nul || exit /b 1
+start "" "%B1_EXE%" --user-data-dir="%B1_PROFILE%" --no-first-run --no-default-browser-check "%APP_URL%/workspaces/%WS_ID%/studio?media=image&taskId=%TASK_ID%"
+if errorlevel 1 exit /b 1
+echo Dang cho 65 giay truoc khi mo tab ke tiep...
+timeout /t 65 /nobreak >nul || exit /b 1
+start "" "%B1_EXE%" --user-data-dir="%B1_PROFILE%" --no-first-run --no-default-browser-check "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=production"
+if errorlevel 1 exit /b 1
+echo Dang cho 65 giay truoc khi mo tab ke tiep...
+timeout /t 65 /nobreak >nul || exit /b 1
+start "" "%B1_EXE%" --user-data-dir="%B1_PROFILE%" --no-first-run --no-default-browser-check "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=caption"
+if errorlevel 1 exit /b 1
+echo Dang cho 65 giay truoc khi mo tab ke tiep...
+timeout /t 65 /nobreak >nul || exit /b 1
+start "" "%B1_EXE%" --user-data-dir="%B1_PROFILE%" --no-first-run --no-default-browser-check "%APP_URL%/workspaces/%WS_ID%/editor?taskId=%TASK_ID%&step=review"
+if errorlevel 1 exit /b 1
+echo Dang cho 65 giay truoc khi mo tab ke tiep...
+timeout /t 65 /nobreak >nul || exit /b 1
+start "" "%B1_EXE%" --user-data-dir="%B1_PROFILE%" --no-first-run --no-default-browser-check "%APP_URL%/workspaces/%WS_ID%/calendar"
 if errorlevel 1 exit /b 1
 
 exit /b 0

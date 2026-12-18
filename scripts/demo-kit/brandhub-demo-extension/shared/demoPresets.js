@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.6.3)
+ * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.6.5)
  * 100% Parity with selenium_demo_monitor.py & brandhub_manual_demo_kit.html.
  * Strictly aligned with BrandHub 6 Canonical Roles (Guest, Owner, Manager, Creator, Client, Admin),
  * 4 Social Platforms (Facebook, Instagram, TikTok, Threads), and SePay (VietQR).
@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
 
-  const KIT_VERSION = "1.6.3";
+  const KIT_VERSION = "1.6.5";
 
   const DEFAULT_IDS = {
     agency_id: "359a1839-18c7-48e2-8a68-f5f68c3375b6",
@@ -782,6 +782,7 @@
     B9_CLIENT_RETURN_MODAL: ["Client"],
     B7_CLIENT_RETURN: ["Client"],
     B7_MANAGER_UNLOCK_V2: ["Owner", "Manager"],
+    B8_INTERNAL_APPROVE: ["Owner", "Manager"],
     APPROVAL_QUEUE_SYNC: ["Owner", "Manager", "Client"],
     CLIENT_FILL_CONTENT_REQUEST: ["Client"],
     CHAT_FILL_COORDINATION: ["Owner", "Manager", "Creator"]

@@ -30,7 +30,7 @@ if not defined EDGE (
 )
 
 echo [MAY A - TV TRAI] %APP_URL%
-echo Thu muc nap Kit mot lan (v1.6.3): "%EXT_DIR%"
+echo Thu muc nap Kit mot lan (v1.6.5): "%EXT_DIR%"
 if /i "%CHECK%"=="--check" (
     echo A3_Admin: "%EDGE%" --user-data-dir="%PROFILE_ROOT%\A3_Admin_Edge"
     echo A2_Owner: "%CHROME%" --user-data-dir="%PROFILE_ROOT%\A2_Owner_Chrome"
@@ -39,13 +39,51 @@ if /i "%CHECK%"=="--check" (
     exit /b 0
 )
 
-start "" "%EDGE%" --user-data-dir="%PROFILE_ROOT%\A3_Admin_Edge" --no-first-run --no-default-browser-check --new-window "%APP_URL%/admin?view=revenue" "%APP_URL%/admin?view=moderation" "%APP_URL%/admin?view=plans"
+start "" "%EDGE%" --user-data-dir="%PROFILE_ROOT%\A3_Admin_Edge" --no-first-run --no-default-browser-check --new-window "%APP_URL%/admin?view=revenue"
 if errorlevel 1 exit /b 1
+echo Dang cho 20 giay truoc khi mo tab ke tiep...
+timeout /t 20 /nobreak >nul || exit /b 1
+start "" "%EDGE%" --user-data-dir="%PROFILE_ROOT%\A3_Admin_Edge" --no-first-run --no-default-browser-check "%APP_URL%/admin?view=moderation"
+if errorlevel 1 exit /b 1
+echo Dang cho 20 giay truoc khi mo tab ke tiep...
+timeout /t 20 /nobreak >nul || exit /b 1
+start "" "%EDGE%" --user-data-dir="%PROFILE_ROOT%\A3_Admin_Edge" --no-first-run --no-default-browser-check "%APP_URL%/admin?view=plans"
+if errorlevel 1 exit /b 1
+echo Dang cho 20 giay truoc khi mo tab ke tiep...
+timeout /t 20 /nobreak >nul || exit /b 1
 start "" "%EDGE%" --user-data-dir="%PROFILE_ROOT%\A4_Guest_Edge" --load-extension="%EXT_DIR%" --no-first-run --no-default-browser-check --new-window "%APP_URL%/packages/share/goi-tuyen-sinh-dh-fpt-2027"
 if errorlevel 1 exit /b 1
-start "" "%BRAVE%" --user-data-dir="%PROFILE_ROOT%\A1_Manager_Brave" --no-first-run --no-default-browser-check --new-window "%APP_URL%/workspaces/%WS_ID%/campaigns" "%APP_URL%/workspaces/%WS_ID%/tasks" "%APP_URL%/workspaces/%WS_ID%/task-approvals?task=%TASK_ID%" "%APP_URL%/workspaces/%WS_ID%/posts/d7e00000-0000-4000-8000-000000000401"
+echo Dang cho 20 giay truoc khi mo tab ke tiep...
+timeout /t 20 /nobreak >nul || exit /b 1
+start "" "%BRAVE%" --user-data-dir="%PROFILE_ROOT%\A1_Manager_Brave" --no-first-run --no-default-browser-check --new-window "%APP_URL%/workspaces/%WS_ID%/campaigns"
 if errorlevel 1 exit /b 1
-start "" "%CHROME%" --user-data-dir="%PROFILE_ROOT%\A2_Owner_Chrome" --no-first-run --no-default-browser-check --new-window "%CANVA_URL%" "%APP_URL%/agency/359a1839-18c7-48e2-8a68-f5f68c3375b6/media-packages" "%APP_URL%/agency/359a1839-18c7-48e2-8a68-f5f68c3375b6/credit" "%APP_URL%/subscription/plans"
+echo Dang cho 65 giay truoc khi mo tab ke tiep...
+timeout /t 65 /nobreak >nul || exit /b 1
+start "" "%BRAVE%" --user-data-dir="%PROFILE_ROOT%\A1_Manager_Brave" --no-first-run --no-default-browser-check "%APP_URL%/workspaces/%WS_ID%/tasks"
+if errorlevel 1 exit /b 1
+echo Dang cho 65 giay truoc khi mo tab ke tiep...
+timeout /t 65 /nobreak >nul || exit /b 1
+start "" "%BRAVE%" --user-data-dir="%PROFILE_ROOT%\A1_Manager_Brave" --no-first-run --no-default-browser-check "%APP_URL%/workspaces/%WS_ID%/task-approvals?task=%TASK_ID%"
+if errorlevel 1 exit /b 1
+echo Dang cho 65 giay truoc khi mo tab ke tiep...
+timeout /t 65 /nobreak >nul || exit /b 1
+start "" "%BRAVE%" --user-data-dir="%PROFILE_ROOT%\A1_Manager_Brave" --no-first-run --no-default-browser-check "%APP_URL%/workspaces/%WS_ID%/posts/d7e00000-0000-4000-8000-000000000401"
+if errorlevel 1 exit /b 1
+echo Dang cho 65 giay truoc khi mo tab ke tiep...
+timeout /t 65 /nobreak >nul || exit /b 1
+start "" "%CHROME%" --user-data-dir="%PROFILE_ROOT%\A2_Owner_Chrome" --no-first-run --no-default-browser-check --new-window "%CANVA_URL%"
+if errorlevel 1 exit /b 1
+echo Dang cho 20 giay truoc khi mo tab ke tiep...
+timeout /t 20 /nobreak >nul || exit /b 1
+start "" "%CHROME%" --user-data-dir="%PROFILE_ROOT%\A2_Owner_Chrome" --no-first-run --no-default-browser-check "%APP_URL%/agency/359a1839-18c7-48e2-8a68-f5f68c3375b6/media-packages"
+if errorlevel 1 exit /b 1
+echo Dang cho 20 giay truoc khi mo tab ke tiep...
+timeout /t 20 /nobreak >nul || exit /b 1
+start "" "%CHROME%" --user-data-dir="%PROFILE_ROOT%\A2_Owner_Chrome" --no-first-run --no-default-browser-check "%APP_URL%/agency/359a1839-18c7-48e2-8a68-f5f68c3375b6/credit"
+if errorlevel 1 exit /b 1
+echo Dang cho 20 giay truoc khi mo tab ke tiep...
+timeout /t 20 /nobreak >nul || exit /b 1
+start "" "%CHROME%" --user-data-dir="%PROFILE_ROOT%\A2_Owner_Chrome" --no-first-run --no-default-browser-check "%APP_URL%/subscription/plans"
 if errorlevel 1 exit /b 1
 
 exit /b 0
