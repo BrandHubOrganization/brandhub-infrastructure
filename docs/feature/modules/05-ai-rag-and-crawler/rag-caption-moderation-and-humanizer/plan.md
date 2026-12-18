@@ -49,3 +49,7 @@ Consolidates the technical architecture for `brand-trend-caption-quality`, `capt
 ### Targeted caption keyword repair and local Codex startup — 2026-12-04
 
 Separate initial structural validation from mandatory-keyword validation so valid batch output is available for targeted repair. Request a single variant of the same type; merge only that slot, revalidate and preserve other slots and their metadata. Log variant type/attempt/outcome without caption bodies. Improve missing executable diagnostics in llm_service; configure CODEX_CLI_PATH in local .env only. Do not alter provider order or authentication material.
+
+## Caption nâng cao trong Editor
+
+Dùng ChannelChoices và CaptionSettings, giữ quyền ghi từng kênh. Chỉ gộp hiển thị nguồn ở Editor, giữ hai cờ API.

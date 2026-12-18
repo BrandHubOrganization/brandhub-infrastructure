@@ -57,3 +57,7 @@
 - [x] Confirm Codex CLI executable and login using a minimal local probe.
 - [x] Implement per-variant keyword repair with two-attempt cap and regression tests.
 - [x] Run caption/LLM regressions and lint; verify local generation without writing posts or charging Business credits.
+
+## Caption nâng cao trong Editor
+
+Làm nổi bật Chỉnh yêu cầu, bỏ Tạo lại ở chân kết quả. Đóng sau khi chèn đủ hoặc áp dụng hàng loạt thành công.

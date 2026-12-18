@@ -65,3 +65,7 @@ Unify the complete AI text authoring and safety pipeline inside the Task & Post 
 ### Targeted caption keyword repair and local Codex startup — 2026-12-04
 
 When the structured three-caption response contains a variant missing the mandatory selected trend keyword, preserve valid variants and regenerate only each offending variant, at most two repair attempts per variant. Keep all three required types, selected-context rules, short-platform limits and trend-evidence checks. No new moderation or partial-response contract. If repair cannot satisfy the contract, return the existing explicit failure without silently returning an invalid caption. Resolve the local Codex executable explicitly; retain isolated CLI execution, existing login, read-only sandbox and disabled shell.
+
+## Caption nâng cao trong Editor
+
+Một giao diện nâng cao cho mọi task. DNA gộp chiến dịch và thương hiệu. Chưa có kênh đích thì chọn nền tảng viết và chèn nội dung chung.

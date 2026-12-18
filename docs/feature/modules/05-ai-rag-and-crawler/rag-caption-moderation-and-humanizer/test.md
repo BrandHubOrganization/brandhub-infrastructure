@@ -61,3 +61,7 @@ npx jest --runInBand
 Verify valid batches use one call; one or several missing-keyword variants repair only failing slots; second-attempt recovery; failed/exhausted repairs; wrong type or batch output is rejected; hashtag-only keyword remains invalid; other captions and trend evidence remain unchanged; no repair when no keyword is selected. Verify Codex stdin/auth isolation/sandbox flags and log diagnostics for missing executable. Keep test mocks off real provider keys.
 
 Verification: 106 related caption/CLI/LLM/trend tests passed; complete CI Flake8 target (`app tests/unit scripts/prepare_deploy_disk.py scripts/capture_deploy_failure.py`, jobs=1) passed. Windows tests required an accessible temporary directory and elevated cleanup permissions; no provider credentials are used by unit tests. Local live Codex JSON probe returned {"ok":true}. After restarting only local AI, POST /api/v1/ai/content/captions/generate returned HTTP 200 with three variants, all containing the selected Cortis keyword. No Business credit reservation or stored post was created by this direct AI smoke test. Runtime PATH inspection confirmed the prior AI process could not resolve codex; local .env now specifies the verified absolute CODEX_CLI_PATH without changing authentication material.
+
+## Caption nâng cao trong Editor
+
+Kiểm tra task chưa có kênh, nguồn DNA, chèn từng kênh, áp dụng hàng loạt, từ chối ghi và lượt lỗi một phần.
