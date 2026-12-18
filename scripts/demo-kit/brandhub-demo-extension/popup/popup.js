@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.0 · Multi-Browser)
+ * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.2 · Multi-Browser)
  * Includes:
  *   1. Màn hình: Context-aware 1-click quick-fill + Copy chips
  *   2. Demo và Q&A: Tìm và mở màn hình trình chiếu
@@ -595,13 +595,58 @@
   // ===========================================================================
   function renderDataTab() {
     const apiBase = getApiGatewayBase();
+    if (screenContext?.role !== "Admin" && screenContext?.role !== "Owner") {
+      renderCurrentTab();
+      return;
+    }
+
+    const soloCardHtml = `
+      <div class="section-card">
+        <p class="card-title">Personal Studio · Brave máy B</p>
+        <p class="card-sub">
+          ${screenContext?.role === "Owner"
+            ? "Chuẩn bị task mẫu 3 cảnh Nước FPT & kiểm tra 4 kênh kết nối + Watermark trước khi quay."
+            : "Mở cửa sổ Owner (Personal Studio) trên Máy B để chạy nút nạp kịch bản 3 cảnh."}
+        </p>
+        <button type="button" class="btn ${screenContext?.role === "Owner" ? "btn-primary" : ""}" id="btn-prepare-solo" ${isSupportedOrigin && screenContext?.role === "Owner" ? "" : "disabled"}>Nạp mẫu Personal Studio</button>
+        <p id="solo-preparation-status" role="status"></p>
+      </div>
+    `;
+
+    const bindPrepareSolo = function () {
+      const prepareSolo = document.getElementById("btn-prepare-solo");
+      if (prepareSolo) prepareSolo.addEventListener("click", async () => {
+        const status = document.getElementById("solo-preparation-status");
+        prepareSolo.disabled = true;
+        status.textContent = "Đang chuẩn bị task và 3 cảnh quay Nước FPT...";
+        try {
+          const res = await sendTabMessageWithFallback(currentTabObj.id, { type: "PREPARE_SOLO_DEMO" });
+          if (!res?.ok) throw new Error(res?.error || "Chưa nhận được phản hồi từ BrandHub.");
+          status.textContent = "Đã chuẩn bị 3 cảnh Nước FPT. Kiểm tra 4 kênh kết nối & Watermark trước khi quay.";
+          openOrNavigateRoute(res.route, true);
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          prepareSolo.disabled = false;
+        }
+      });
+    };
+
+    if (screenContext?.role === "Owner") {
+      viewRoot.innerHTML = soloCardHtml;
+      bindPrepareSolo();
+      return;
+    }
+
     if (!helperState.checked) {
       viewRoot.innerHTML = `
+        ${soloCardHtml}
         <div class="section-card">
           <p class="card-title">Đang kết nối dữ liệu SE08...</p>
           <p class="card-sub">Kiểm tra Admin API (${esc(apiBase)}) &amp; DB Helper (:3998).</p>
         </div>
       `;
+      bindPrepareSolo();
       refreshHelperStatus(true);
       return;
     }
@@ -610,6 +655,7 @@
       const cmdStr = "python brandhub-docs-portal/scripts/demo/demo_extension_helper.py";
       const copied = feedback.id === "cp_helper_cmd";
       viewRoot.innerHTML = `
+        ${soloCardHtml}
         <div class="section-card">
           <div class="card-head">
             <p class="card-title">Chưa kết nối được máy chủ dữ liệu</p>
@@ -627,6 +673,7 @@
           </button>
         </div>
       `;
+      bindPrepareSolo();
       const btnCp = document.getElementById("btn-copy-helper-cmd");
       if (btnCp) btnCp.addEventListener("click", () => copyText(cmdStr, "cp_helper_cmd", "lệnh Helper"));
       const btnRe = document.getElementById("btn-retry-helper");
@@ -749,11 +796,7 @@
       ${confirmHtml}
       ${noticeHtml}
 
-      <div class="section-card">
-        <p class="card-title">Personal Studio · Brave máy B</p>
-        <button type="button" class="btn" id="btn-prepare-solo" ${isSupportedOrigin ? "" : "disabled"}>Nạp mẫu Personal Studio</button>
-        <p id="solo-preparation-status" role="status"></p>
-      </div>
+      ${soloCardHtml}
 
       <div class="section-card">
         <p class="card-title">Dữ liệu demo Agency SE08</p>
@@ -773,22 +816,7 @@
       </div>
     `;
 
-    const prepareSolo = document.getElementById("btn-prepare-solo");
-    if (prepareSolo) prepareSolo.addEventListener("click", async () => {
-      const status = document.getElementById("solo-preparation-status");
-      prepareSolo.disabled = true;
-      status.textContent = "Đang chuẩn bị task và 6 cảnh quay...";
-      try {
-        const res = await sendTabMessageWithFallback(currentTabObj.id, { type: "PREPARE_SOLO_DEMO" });
-        if (!res?.ok) throw new Error(res?.error || "Chưa nhận được phản hồi từ BrandHub.");
-        status.textContent = "Đã chuẩn bị 6 cảnh. Kiểm tra Facebook Page trước khi quay.";
-        openOrNavigateRoute(res.route, true);
-      } catch (error) {
-        status.textContent = error.message;
-      } finally {
-        prepareSolo.disabled = false;
-      }
-    });
+    bindPrepareSolo();
 
     const bAudit = document.getElementById("btn-audit-se08");
     if (bAudit) bAudit.addEventListener("click", runHelperAudit);
@@ -847,7 +875,8 @@
     envBadge.textContent = baseOrigin.includes("brandhub.id.vn") ? "Prod" : "Local :3000";
     stepBadge.textContent = isSupportedOrigin && screenContext ? screenContext.stepBadge + " · " + screenContext.screenTitle : "Sẵn sàng";
 
-    document.getElementById("tab-btn-data").hidden = screenContext?.role !== "Admin";
+    const canOpenDataTab = screenContext?.role === "Admin" || screenContext?.role === "Owner";
+    document.getElementById("tab-btn-data").hidden = !canOpenDataTab;
     if (activeTabName === "current") renderCurrentTab();
     else if (activeTabName === "demo") renderDemoTab();
     else if (activeTabName === "qa") renderQaTab();
@@ -855,7 +884,7 @@
   }
 
   function switchTab(tabName) {
-    if (tabName === "data" && screenContext?.role !== "Admin") return;
+    if (tabName === "data" && screenContext?.role !== "Admin" && screenContext?.role !== "Owner") return;
     activeTabName = tabName;
     if (tabName !== "qa") {
       // Clear viewRoot so switching back to qa mounts fresh search input cleanly
@@ -866,7 +895,7 @@
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-selected", active ? "true" : "false");
     });
-    if (tabName === "data") {
+    if (tabName === "data" && screenContext?.role === "Admin") {
       refreshHelperStatus(true);
     }
     render();
@@ -889,7 +918,7 @@
   if (btnReloadExt) {
     btnReloadExt.addEventListener("click", function () {
       btnReloadExt.disabled = true;
-      btnReloadExt.textContent = "Đang tải lại Extension & Tab (v1.6.0)...";
+      btnReloadExt.textContent = "Đang tải lại Extension & Tab (v1.6.2)...";
       try {
         extApi.runtime.sendMessage(
           { type: "RELOAD_EXTENSION", reloadTabs: true, runtimeReload: true },
@@ -914,10 +943,22 @@
     });
   }
 
+  function sanitizeCustomIds(raw) {
+    const clean = Object.assign({}, raw && typeof raw === "object" ? raw : {});
+    if (clean.workspace_id && clean.workspace_id === PRESETS.DEFAULT_IDS.personal_ws_id) {
+      delete clean.workspace_id;
+    }
+    if (clean.task_id && clean.task_id !== PRESETS.DEFAULT_IDS.task_id) {
+      delete clean.task_id;
+    }
+    return clean;
+  }
+
   extApi.storage.local.get(["bh_kit_settings"], function (stored) {
     if (stored && stored.bh_kit_settings) {
       settings = Object.assign({}, settings, stored.bh_kit_settings);
-      resolvedIds = Object.assign({}, PRESETS.DEFAULT_IDS, settings.customIds || {});
+      settings.customIds = sanitizeCustomIds(settings.customIds);
+      resolvedIds = Object.assign({}, PRESETS.DEFAULT_IDS, settings.customIds);
     }
 
     extApi.tabs.query({ active: true, currentWindow: true }, async function (tabs) {
@@ -932,7 +973,7 @@
         const tabCtx = await sendTabMessageWithFallback(currentTabObj.id, { type: "GET_TAB_CONTEXT" });
         if (tabCtx && tabCtx.ok) {
           if (tabCtx.context) screenContext = tabCtx.context;
-          if (tabCtx.ids) resolvedIds = Object.assign({}, resolvedIds, tabCtx.ids);
+          if (tabCtx.ids) resolvedIds = Object.assign({}, resolvedIds, sanitizeCustomIds(tabCtx.ids));
           if (tabCtx.settings) settings = Object.assign({}, settings, tabCtx.settings);
         }
       }

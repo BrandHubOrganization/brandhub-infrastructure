@@ -1,12 +1,12 @@
 /**
- * FPTU Campaign Content Kit — Minimalist In-Tab Quick-Fill Pill (ISOLATED World · v1.6.0)
+ * FPTU Campaign Content Kit — Minimalist In-Tab Quick-Fill Pill (ISOLATED World · v1.6.2)
  * Multi-browser (Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, Firefox 128+) with self-healing
  * MAIN-world bridge injection, double-click safety lock, and 0ms SPA route transitions.
  */
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.6.0";
+  const KIT_VERSION = "1.6.2";
   if (window.__BH_INTAB_VERSION__ === KIT_VERSION && document.getElementById("bh-content-kit-host")) return;
   if (typeof window.__BH_INTAB_CLEANUP__ === "function") {
     try {
@@ -149,6 +149,17 @@
     return liveIsVideoDom;
   }
 
+  function sanitizeCustomIds(raw) {
+    const clean = Object.assign({}, raw && typeof raw === "object" ? raw : {});
+    if (clean.workspace_id && clean.workspace_id === PRESETS.DEFAULT_IDS.personal_ws_id) {
+      delete clean.workspace_id;
+    }
+    if (clean.task_id && clean.task_id !== PRESETS.DEFAULT_IDS.task_id) {
+      delete clean.task_id;
+    }
+    return clean;
+  }
+
   async function syncLiveIdsFromPage() {
     const res = await callMainBridge("CAPTURE_IDS");
     if (res && res.ok) {
@@ -157,8 +168,12 @@
         render();
       }
       if (res.ids && Object.keys(res.ids).length > 0) {
-        const merged = Object.assign({}, settings.customIds || {}, res.ids);
-        const changed = Object.keys(res.ids).some((k) => (settings.customIds || {})[k] !== res.ids[k]);
+        const sanitizedIncoming = sanitizeCustomIds(res.ids);
+        const currentClean = sanitizeCustomIds(settings.customIds || {});
+        const merged = Object.assign({}, currentClean, sanitizedIncoming);
+        const changed =
+          Object.keys(merged).some((k) => (settings.customIds || {})[k] !== merged[k]) ||
+          Object.keys(settings.customIds || {}).some((k) => merged[k] === undefined);
         if (changed) {
           settings.customIds = merged;
           saveSettings();
@@ -814,7 +829,12 @@
             pathname: window.location.pathname,
             search: window.location.search,
             context: getContext(),
-            ids: Object.assign({}, PRESETS.DEFAULT_IDS, settings.customIds || {}, (bridgeRes && bridgeRes.ids) || {}),
+            ids: Object.assign(
+            {},
+            PRESETS.DEFAULT_IDS,
+            sanitizeCustomIds(settings.customIds),
+            sanitizeCustomIds((bridgeRes && bridgeRes.ids) || {}),
+          ),
             settings: settings
           });
         });
@@ -964,6 +984,7 @@
     extApi.storage.local.get(["bh_kit_settings"], function (res) {
       if (res && res.bh_kit_settings) {
         settings = Object.assign({}, settings, res.bh_kit_settings);
+        settings.customIds = sanitizeCustomIds(settings.customIds);
       }
       ensureMainBridge();
       checkRouteChange();
@@ -972,6 +993,7 @@
     extApi.storage.onChanged.addListener(function (changes, area) {
       if (area === "local" && changes.bh_kit_settings && changes.bh_kit_settings.newValue) {
         settings = Object.assign({}, settings, changes.bh_kit_settings.newValue);
+        settings.customIds = sanitizeCustomIds(settings.customIds);
         render();
       }
     });

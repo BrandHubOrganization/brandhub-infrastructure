@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.6.0)
+ * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.6.2)
  * 100% Parity with selenium_demo_monitor.py & brandhub_manual_demo_kit.html.
  * Strictly aligned with BrandHub 6 Canonical Roles (Guest, Owner, Manager, Creator, Client, Admin),
  * 4 Social Platforms (Facebook, Instagram, TikTok, Threads), and SePay (VietQR).
@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
 
-  const KIT_VERSION = "1.6.0";
+  const KIT_VERSION = "1.6.2";
 
   const DEFAULT_IDS = {
     agency_id: "359a1839-18c7-48e2-8a68-f5f68c3375b6",
@@ -193,7 +193,15 @@
     partner_notes:
       "Phụ trách đăng tải tuyến bài chuyên sâu về chương trình Học bổng Nguyễn Văn Đạo và mô hình thực tập doanh nghiệp OJT mùa tuyển sinh 2027 (SLA duyệt bài 24h).",
     video_script_idea:
-      "Giới thiệu bình giữ nhiệt FPTU và không khí trải nghiệm Lab Bán dẫn & Học bổng ĐH FPT 2027 với góc quay cận cảnh sắc nét, nhịp cắt nhanh 3 giây mỗi phân cảnh."
+      "Giới thiệu bình giữ nhiệt FPTU và không khí trải nghiệm Lab Bán dẫn & Học bổng ĐH FPT 2027 với góc quay cận cảnh sắc nét, nhịp cắt nhanh 3 giây mỗi phân cảnh.",
+    chat_manager_coord:
+      "Đã cập nhật tiêu chí nghiệm thu Subtask Viết content bài Tuần 3 (nhấn mạnh 3 mức Học bổng Nguyễn Văn Đạo 50% - 70% - 100% và kỳ thực tập doanh nghiệp OJT học kỳ 6). Nhờ team gắn ảnh Ambassador 4:5 và nộp bản thảo để duyệt nội bộ nhé!",
+    chat_creator_handoff:
+      "Mình đã gắn ảnh Ambassador 4:5 và nộp bản thảo Caption bài Tuần 3 đạt kiểm duyệt an toàn ngôn từ (FR 3.6.33). Nhờ Manager kiểm tra và duyệt nội bộ giúp mình nhé!",
+    client_request_title:
+      "Đề xuất bài thông báo Lịch tư vấn trực tuyến Học bổng Nguyễn Văn Đạo đợt 1 năm 2027",
+    client_request_desc:
+      "Ban Tuyển sinh Đại học FPT đề nghị SE08 Digital Agency biên soạn bài đăng đa kênh giới thiệu khung giờ tư vấn trực tuyến xét Học bổng Nguyễn Văn Đạo (50%, 70%, 100% học phí) và giải đáp lộ trình thực tập doanh nghiệp OJT học kỳ 6 cho học sinh lớp 12."
   };
 
   /**
@@ -212,6 +220,9 @@
     { label: "Xu hướng khớp Brand DNA & KOL (/trends)", role: "Manager", route: "/workspaces/{workspace_id}/trends" },
     { label: "AI Studio: Kho Tri thức RAG ĐH FPT", role: "Manager", route: "/ai-studio/knowledge-base" },
     { label: "AI Studio: Đại sứ ảo Khóa K23", role: "Creator", route: "/ai-studio/ambassadors" },
+    { label: "Kênh Chat Phối hợp Thành viên (/chat)", role: "Creator", route: "/workspaces/{workspace_id}/chat" },
+    { label: "Điều phối Yêu cầu Khách hàng (/requests)", role: "Manager", route: "/workspaces/{workspace_id}/requests" },
+    { label: "Quản trị Thành viên Workspace (/members)", role: "Owner", route: "/workspaces/{workspace_id}/members" },
     { label: "Cổng Nghiệm thu Khách hàng (/portal)", role: "Client", route: "/workspaces/{workspace_id}/portal" },
     { label: "Kho Lưu trữ Riêng Client Vault (/library)", role: "Client", route: "/workspaces/{workspace_id}/library" },
     { label: "Danh bạ 10 Đối tác Báo chí & KOL", role: "Owner", route: "/agency/{agency_id}/collaborators" },
@@ -239,6 +250,8 @@
     { label: "Caption và hashtag video ngắn", role: "Creator", route: "/workspaces/{workspace_id}/editor?taskId={video_task_id}&step=caption" },
     { label: "Video Space của công việc", role: "Creator", route: "/workspaces/{workspace_id}/tasks/{video_task_id}/video?subtab=create" },
     { label: "Duyệt bài Tuần 3 · Tầng Agency", role: "Manager", route: "/workspaces/{workspace_id}/task-approvals?task={task_id}" },
+    { label: "Giao tiếp Kênh Chat Chiến dịch (/chat)", role: "Manager", route: "/workspaces/{workspace_id}/chat" },
+    { label: "Yêu cầu Nội dung Client ↔ Agency (/requests)", role: "Client", route: "/workspaces/{workspace_id}/requests" },
     { label: "Duyệt bài Tuần 3 · Cổng Khách hàng (/portal)", role: "Client", route: "/workspaces/{workspace_id}/portal" },
     { label: "Duyệt bài Tuần 3 · Điền góp ý trả Caption", role: "Client", route: "/workspaces/{workspace_id}/task-approvals?task={task_id}" },
     { label: "Kết nối bốn nền tảng xuất bản", role: "Manager", route: "/workspaces/{workspace_id}/social-accounts" },
@@ -453,6 +466,7 @@
           videoStepTitle = "2. Quay & Tư liệu";
           videoActions = [
             { id: "VIDEO_SHOOT_TO_PUBLISH", label: "Shoot-to-Publish · Làm hết", sub: "Cuộn tới khung Quay phân cảnh & nút Làm hết", primary: true },
+            { id: "VIDEO_OPEN_CAMERA_HUD", label: "Mở Plugin Máy ảnh Canon / Sony", sub: "Mở bảng chọn ô cảnh S01..S03, Watermark & 4 kênh xuất bản" },
             { id: "EDITOR_GO_EDITING", label: "Sang bước Dựng Video (Node & CapCut) →", sub: "Chuyển sang Bước 3 · Dựng Video đa lớp" },
             { id: "EDITOR_GO_CAPTION", label: "Sang Bước 4: Caption & xem trước →", sub: "Chuyển tới phần VIDEO.CAPTION & 6 Hashtags" }
           ];
@@ -574,6 +588,49 @@
       };
     }
 
+    if (/^\/workspaces\/[^/]+\/chat(?:\/|$)/.test(p)) {
+      return {
+        stepBadge: "Chat",
+        screenTitle: "Giao tiếp Kênh Chat Chiến dịch",
+        roleHint: "Owner · Manager · Creator",
+        actions: [
+          { id: "CHAT_FILL_COORDINATION", label: "Điền tin nhắn Phối hợp Chiến dịch", sub: "Soạn thông báo tiến độ/bàn giao giữa các thành viên (chưa bấm Gửi)", primary: true },
+          { id: "POST_TRACK_SYNC", label: "Đồng bộ Tin nhắn Mới nhất ↻", sub: "Cập nhật kênh chat & thông báo không cần F5" }
+        ],
+        copyChips: [
+          { label: "Tin nhắn Manager", valueKey: "chat_manager_coord" },
+          { label: "Tin nhắn Creator", valueKey: "chat_creator_handoff" }
+        ]
+      };
+    }
+
+    if (/^\/workspaces\/[^/]+\/requests(?:\/|$)/.test(p)) {
+      return {
+        stepBadge: "Request",
+        screenTitle: "Yêu cầu Nội dung Client ↔ Agency",
+        roleHint: "Owner · Manager · Client",
+        actions: [
+          { id: "CLIENT_FILL_CONTENT_REQUEST", label: "Điền Yêu cầu Nội dung ĐH FPT", sub: "Mở form, điền tiêu đề, mô tả & chọn 3 kênh", primary: true },
+          { id: "POST_TRACK_SYNC", label: "Đồng bộ Danh sách Yêu cầu ↻", sub: "Cập nhật yêu cầu mới nhất giữa Client & Agency" }
+        ],
+        copyChips: [
+          { label: "Tiêu đề Yêu cầu", valueKey: "client_request_title" },
+          { label: "Mô tả Yêu cầu", valueKey: "client_request_desc" }
+        ]
+      };
+    }
+
+    if (/^\/(?:workspaces|agency)\/[^/]+\/members(?:\/|$)/.test(p) || /^\/invitations(?:\/|$)/.test(p)) {
+      return {
+        stepBadge: "Team",
+        screenTitle: "Thành viên & Lời mời Cộng tác",
+        roleHint: "Owner · Manager · Creator · Client",
+        actions: [
+          { id: "POST_TRACK_SYNC", label: "Đồng bộ Thành viên & Lời mời ↻", sub: "Cập nhật danh sách vai trò và lời mời mới nhất", primary: true }
+        ]
+      };
+    }
+
     if (/^\/workspaces\/[^/]+\/(task-approvals|portal)/.test(p)) {
       const isPortal = /\/portal(?:\/|$)/.test(p);
       return {
@@ -611,7 +668,7 @@
         screenTitle: "Chào giá Gói Truyền thông Công khai",
         roleHint: "Guest · Owner · Manager · Creator · Client · Admin",
         actions: [
-          { id: "GUEST_PACKAGE_PROPOSAL", label: "Điền Góp ý Đàm phán Gói", sub: "Cuộn tới thanh phản hồi & điền ghi chú từ phía ĐH FPT", primary: true }
+          { id: "GUEST_PACKAGE_PROPOSAL", label: "Xem Xác nhận & Chép Góp ý Gói", sub: "Cuộn tới thanh xác nhận cuối báo giá & chép ghi chú từ phía ĐH FPT", primary: true }
         ],
         copyChips: [
           { label: "Ghi chú đàm phán", valueKey: "guest_package_note" }
@@ -701,7 +758,9 @@
     B9_CLIENT_RETURN_MODAL: ["Client"],
     B7_CLIENT_RETURN: ["Client"],
     B7_MANAGER_UNLOCK_V2: ["Owner", "Manager"],
-    APPROVAL_QUEUE_SYNC: ["Owner", "Manager", "Client"]
+    APPROVAL_QUEUE_SYNC: ["Owner", "Manager", "Client"],
+    CLIENT_FILL_CONTENT_REQUEST: ["Client"],
+    CHAT_FILL_COORDINATION: ["Owner", "Manager", "Creator"]
   };
 
   function matchScreenContext(pathname, search, role, ids, extraOpts) {
