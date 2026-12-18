@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.2 · Multi-Browser)
+ * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.3 · Multi-Browser)
  * Includes:
  *   1. Màn hình: Context-aware 1-click quick-fill + Copy chips
  *   2. Demo và Q&A: Tìm và mở màn hình trình chiếu
@@ -583,7 +583,7 @@
     matching.sort((a, b) => Number(b.role === role) - Number(a.role === role));
     const list = document.getElementById("demo-list");
     list.innerHTML = matching.map(({ label, role, route }) => `
-      <a class="qa-item demo-link" href="${esc(origin + PRESETS.resolveRoute(route, settings.customIds))}" target="_blank" rel="noopener">
+      <a class="qa-item demo-link" href="${esc(origin + PRESETS.resolveRoute(route, resolvedIds))}" target="_blank" rel="noopener">
         <span class="qa-label">${esc(label)}</span>
         <span class="badge">${esc(role)}</span>
       </a>
@@ -622,7 +622,8 @@
         try {
           const res = await sendTabMessageWithFallback(currentTabObj.id, { type: "PREPARE_SOLO_DEMO" });
           if (!res?.ok) throw new Error(res?.error || "Chưa nhận được phản hồi từ BrandHub.");
-          status.textContent = "Đã chuẩn bị 3 cảnh Nước FPT. Kiểm tra 4 kênh kết nối & Watermark trước khi quay.";
+          status.textContent = "Đã chuẩn bị " + res.sceneCount + " cảnh. Kiểm tra chế độ duyệt trước khi đăng.";
+          if (res.preserved) status.textContent = "Giữ nguyên " + res.sceneCount + " cảnh hiện có. Kiểm tra trạng thái duyệt trong trình biên tập.";
           openOrNavigateRoute(res.route, true);
         } catch (error) {
           status.textContent = error.message;
@@ -918,7 +919,7 @@
   if (btnReloadExt) {
     btnReloadExt.addEventListener("click", function () {
       btnReloadExt.disabled = true;
-      btnReloadExt.textContent = "Đang tải lại Extension & Tab (v1.6.2)...";
+      btnReloadExt.textContent = "Đang tải lại Extension & Tab (v1.6.3)...";
       try {
         extApi.runtime.sendMessage(
           { type: "RELOAD_EXTENSION", reloadTabs: true, runtimeReload: true },

@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.2)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.3)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.6.2";
+  const KIT_VERSION = "1.6.3";
   if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
   window.__BH_KIT_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
@@ -2238,7 +2238,8 @@
       });
       const groups = new Map();
       for (const inp of choiceInputs) {
-        const gKey = inp.name || ("idx-" + groups.size);
+        // Production renders unnamed checkbox labels as siblings per question.
+        const gKey = inp.name || inp.closest("label")?.parentElement || inp;
         if (!groups.has(gKey)) groups.set(gKey, []);
         groups.get(gKey).push(inp);
       }
@@ -2267,7 +2268,7 @@
       );
       const ans = texts.guest_survey_answer || "Mình quan tâm ngành Thiết kế Vi mạch bán dẫn & Học bổng Nguyễn Văn Đạo 2027.";
       for (const tf of textFields) {
-        await setReactValue(tf, ans, false);
+        if (!tf.value.trim()) await setReactValue(tf, ans, false);
       }
       const submitBtn = findButtonByText(["Gửi khảo sát", "Gửi phản hồi", "Hoàn tất", "Submit"], mainScope, false);
       if (submitBtn) {
@@ -2533,11 +2534,21 @@
       });
     }
     const taskPath = tasks + "/" + encodeURIComponent(task.id);
-    if (task.status === "TODO") await api(taskPath + "/status", "PATCH", { status: "IN_PROGRESS" });
+
     const sectionsPath = taskPath + "/sections";
     let section = (await api(sectionsPath)).find(item => ["VIDEO.SCRIPT", "SHORT_VIDEO.SCRIPT"].includes(item.key));
     if (!section) throw new Error("Task thiếu mục Ý tưởng & Kịch bản.");
-    if (!section.content?.scenes?.length) {
+    const existing = section.content?.scenes;
+    const route = "/workspaces/" + workspace.id + "/editor?taskId=" + task.id + "&step=production";
+    if (existing?.length && (existing.length !== scenes.length ||
+        !scenes.every((scene, i) => existing[i]?.sceneId === scene.sceneId &&
+          existing[i]?.scene === scene.scene && existing[i]?.description === scene.description &&
+          existing[i]?.time === scene.time))) {
+      // Open the team's storyboard without changing task status or submitting it.
+      return { ok: true, route, sceneCount: existing.length, preserved: true };
+    }
+    if (task.status === "TODO") await api(taskPath + "/status", "PATCH", { status: "IN_PROGRESS" });
+    if (!existing?.length) {
       section = await api(sectionsPath + "/" + encodeURIComponent(section.key), "PATCH", {
         content: { ...section.content, idea, scenes }, expectedRevision: section.revision
       });
@@ -2552,7 +2563,7 @@
     if (!["INTERNAL_APPROVED", "CLIENT_APPROVED"].includes(section.status)) {
       throw new Error("Kịch bản chưa sẵn sàng ở mục Sản xuất.");
     }
-    return { ok: true, route: "/workspaces/" + workspace.id + "/editor?taskId=" + task.id + "&step=production" };
+    return { ok: true, route, sceneCount: section.content.scenes.length };
   }
 
   window.__BH_CONTENT_KIT__ = {

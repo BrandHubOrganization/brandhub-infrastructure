@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.6.2)
+ * FPTU Campaign Content Kit — Canonical Demo Dataset, B1–B12 Roadmap & Context Rules (v1.6.3)
  * 100% Parity with selenium_demo_monitor.py & brandhub_manual_demo_kit.html.
  * Strictly aligned with BrandHub 6 Canonical Roles (Guest, Owner, Manager, Creator, Client, Admin),
  * 4 Social Platforms (Facebook, Instagram, TikTok, Threads), and SePay (VietQR).
@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
 
-  const KIT_VERSION = "1.6.2";
+  const KIT_VERSION = "1.6.3";
 
   const DEFAULT_IDS = {
     agency_id: "359a1839-18c7-48e2-8a68-f5f68c3375b6",
@@ -261,6 +261,7 @@
     { label: "Nạp AI Credit bằng VietQR", role: "Owner", route: "/agency/{agency_id}/credit" },
     { label: "Doanh thu và giao dịch VietQR", role: "Admin", route: "/admin?view=revenue" },
     { label: "Hàng đợi kiểm duyệt nội dung", role: "Admin", route: "/admin?view=moderation" },
+    { label: "Gói thuê bao", role: "Owner", route: "/subscription/plans" },
     ...QA_LINKS
   ];
 
@@ -276,7 +277,7 @@
         : new URLSearchParams(String(searchParams || ""));
     const sec = params.get("section") || "";
     if (sec === "POST.BRIEF" || sec === "VIDEO.SCRIPT" || sec === "SHORT_VIDEO.SCRIPT") return "brief";
-    if (sec === "VIDEO.EDIT" || params.get("tool") === "timeline") return "editing";
+    if (sec === "VIDEO.EDIT") return "editing";
     if (sec === "POST.MEDIA" || sec === "VIDEO.SHOOT") return "production";
     if (sec === "POST.CAPTION" || sec === "VIDEO.CAPTION") return "caption";
     if (sec === "POST.CHANNELS" || sec === "VIDEO.CHANNELS") return "review";
@@ -290,6 +291,7 @@
     ) {
       return step;
     }
+    if (!params.has("step") && params.get("tool") === "timeline") return "editing";
     if (params.get("trendId")) return "caption";
     return "brief";
   }
@@ -724,8 +726,30 @@
       };
     }
 
+    if (p === "/subscription/plans" || /^\/workspaces\/[^/]+\/library\/?$/.test(p)) {
+      const plans = p === "/subscription/plans";
+      return {
+        stepBadge: "B11",
+        screenTitle: plans ? "Gói thuê bao" : "Thư viện nội dung",
+        roleHint: plans ? "Owner" : "Client · Creator · Manager · Owner",
+        actions: [{ id: "POST_TRACK_SYNC", label: "Làm mới dữ liệu", sub: "Yêu cầu cập nhật màn hình hiện tại", primary: true }]
+      };
+    }
+
     if (/^\/admin(?:\/|$)/.test(p)) {
-      const isModeration = q.includes("view=moderation");
+      const view = new URLSearchParams(q).get("view");
+      if (view === "plans" || p === "/admin/credit-prices") {
+        return {
+          stepBadge: "Admin",
+          screenTitle: view === "plans" ? "Gói thuê bao" : "Bảng giá AI Credit",
+          roleHint: "Admin",
+          actions: [
+            { id: "ADMIN_SYNC_DASHBOARD", label: "Làm mới bảng giá", sub: "Cập nhật dữ liệu hiện tại", primary: true },
+            { id: "ADMIN_GO_REVENUE", label: "Mở doanh thu", sub: "Đối chiếu giao dịch VietQR" }
+          ]
+        };
+      }
+      const isModeration = view === "moderation";
       return {
         stepBadge: isModeration ? "B12" : "Admin",
         screenTitle: isModeration ? "Hàng đợi Kiểm duyệt" : "Quản trị Hệ thống",

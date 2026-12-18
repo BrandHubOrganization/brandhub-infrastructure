@@ -30,11 +30,11 @@ const PRESETS = globalThis.__BH_DEMO_PRESETS__;
 test('manifest and presets agree on the demo kit version and popup reflects 3-scene Nước FPT flow', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   const popupJs = fs.readFileSync(path.join(EXT_DIR, 'popup/popup.js'), 'utf8');
-  assert.equal(manifest.version, '1.6.2');
-  assert.equal(PRESETS.VERSION, '1.6.2');
+  assert.equal(manifest.version, '1.6.3');
+  assert.equal(PRESETS.VERSION, '1.6.3');
   assert.equal(manifest.version, PRESETS.VERSION);
   assert.ok(popupJs.includes('3 cảnh quay Nước FPT'));
-  assert.ok(popupJs.includes('Đã chuẩn bị 3 cảnh Nước FPT'));
+  assert.ok(popupJs.includes('res.sceneCount'));
   assert.ok(popupJs.includes('screenContext?.role !== "Admin" && screenContext?.role !== "Owner"'));
   assert.equal(PRESETS.TEXTS.partner_type, 'Báo chí');
   assert.equal(PRESETS.DEFAULT_IDS.solo_task_id, '45b2b71d-9201-44f2-8dd4-9098aabf4bbb');
@@ -580,7 +580,8 @@ test('pageFillers handles Studio dialog on /editor, POST.BRIEF chips, Survey con
         <label><input type="radio" name="q1_major" value="1" /> Vi mạch</label>
         <label><input type="radio" name="q2_campus" value="1" /> Hà Nội</label>
         <label><input type="radio" name="q2_campus" value="2" /> Đà Nẵng</label>
-        <label><input type="checkbox" name="q3_utilities" value="1" /> Phòng Lab Vi mạch</label>
+        <div><label><input type="checkbox" value="0" /> Khác</label>
+        <label><input type="checkbox" value="1" /> Phòng Lab Vi mạch</label></div>
         <textarea name="q4_question"></textarea>
         <button type="button">Gửi khảo sát</button>
       </main>
@@ -593,15 +594,41 @@ test('pageFillers handles Studio dialog on /editor, POST.BRIEF chips, Survey con
       return {
         q1: document.querySelector("input[name='q1_major']")?.checked,
         q2: document.querySelector("input[name='q2_campus'][value='2']")?.checked,
-        q3: document.querySelector("input[name='q3_utilities']")?.checked,
+        q3: document.querySelector("input[type=checkbox][value='1']")?.checked,
+        count: document.querySelectorAll("input[type=checkbox]:checked").length,
         q4: document.querySelector("textarea[name='q4_question']")?.value,
       };
     }, PRESETS.TEXTS);
     assert.equal(surveyResult.q1, true);
     assert.equal(surveyResult.q2, true);
     assert.equal(surveyResult.q3, true);
+    assert.equal(surveyResult.count, 1);
     assert.ok(surveyResult.q4.includes('Vi mạch'));
   } finally {
     await browser.close();
+  }
+});
+
+test('production navigation and permissions for all six roles', () => {
+  const { matchScreenContext: screen, getEditorStepKey: step, DEFAULT_IDS: ids } = PRESETS;
+  const ws = '/workspaces/' + ids.workspace_id;
+  const checks = [
+    ['Guest', '/public/surveys/example', '', 'GUEST_FILL_SURVEY'],
+    ['Owner', '/subscription/plans', '', 'POST_TRACK_SYNC'],
+    ['Manager', ws + '/task-approvals', '', 'B7_MANAGER_UNLOCK_V2'],
+    ['Client', ws + '/library', '', 'POST_TRACK_SYNC'],
+    ['Creator', ws + '/tasks', '', 'CREATOR_OPEN_FLAGSHIP_TASK'],
+    ['Admin', '/admin', '?view=plans', 'ADMIN_GO_REVENUE'],
+  ];
+  for (const [role, path, query, action] of checks) {
+    assert.ok(screen(path, query, role, ids).actions.some(a => a.id === action), role);
+  }
+  for (const role of ['Guest', 'Creator', 'Client']) {
+    assert.ok(!screen(ws + '/task-approvals', '', role, ids).actions.some(a => a.id === 'B7_MANAGER_UNLOCK_V2'));
+  }
+  assert.equal(step('?tool=timeline&step=review'), 'review');
+  assert.equal(step('?section=VIDEO.CAPTION&tool=timeline'), 'caption');
+  for (const {route} of PRESETS.DEMO_LINKS) {
+    assert.doesNotMatch(PRESETS.resolveRoute(route), /[{}]|\/\/|=[&$]/);
   }
 });
