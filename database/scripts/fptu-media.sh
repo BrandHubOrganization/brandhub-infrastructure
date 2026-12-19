@@ -18,12 +18,12 @@ for (const [workspace_id,names] of [
  const id=String(f._id);
  const add=(r,type)=>list.push({name,id,type,key:r.s3_key,size:Number(r.file_size),provider:r.storage_provider});
  add(f,"current");
- for(const v of catalog.material_versions.find({material_id:id}).limit(6))add(v,"version");
- if(f.content_hash)for(const copy of catalog.materials.find({workspace_id,content_hash:f.content_hash,_id:{$ne:f._id}}).limit(5))add(copy,"sameHash");
+ for(const v of catalog.material_versions.find({material_id:id}).limit(6).toArray())add(v,"version");
+ if(f.content_hash)for(const copy of catalog.materials.find({workspace_id,content_hash:f.content_hash,_id:{$ne:f._id}}).limit(5).toArray())add(copy,"sameHash");
  }
  }
 }
 print(JSON.stringify(list));
-} catch(e){quit(2)}
+} catch(e){print("audit-error-"+e.name+"-"+e.code);quit(2)}
 JS
 )"
