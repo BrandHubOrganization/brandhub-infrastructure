@@ -14,22 +14,52 @@ SELECT json_build_object('ledger',(SELECT json_build_object('used',used_bytes,'r
 SQL
 }
 before=$(ledger)
-docker exec -i -e AUDIT_OWNER="$owner" brandhub-mongodb mongosh --quiet --nodb --eval "$(cat <<'JS'
-const catalog = connect('mongodb://localhost:27017/brandhub');
-const owner = process.env.AUDIT_OWNER;
-const files = catalog.materials.find({owner_user_id:owner},{status:1,file_size:1,scope_type:1,s3_key:1,storage_provider:1,quota_released_at:1}).limit(1001).toArray();
-if(files.length>1000) throw Error('inventory limit');
-const versions = catalog.material_versions.find({$or:[{owner_user_id:owner},{material_id:{$in:files.map(f=>f._id.toString())}}],object_deleted_at:null},{file_size:1,material_id:1,s3_key:1,storage_provider:1}).limit(1001).toArray();
-if(versions.length>1000) throw Error('version limit');
-const report = rows => {
- const sum=rows.reduce((n,r)=>r.file_size==null?n:n+BigInt(r.file_size.toString()),0n);
- return {count:rows.length,bytes:sum.toString(),missingSizes:rows.filter(r=>r.file_size==null).length,providers:[...new Set(rows.map(r=>r.storage_provider))],missingObjectKeys:rows.filter(r=>!r.s3_key).length};
-};
-const byState={};
-for(const f of files){const k=[f.scope_type,f.status,f.quota_released_at?'released':'unreleased'].join('/');(byState[k]??=[]).push(f);}
-print(JSON.stringify({inventory:Object.fromEntries(Object.entries(byState).map(([k,v])=>[k,report(v)])),versions:report(versions),legacy:catalog.materials.countDocuments({created_by:owner,visibility:'CLIENT',scope_type:{$ne:'CLIENT_VAULT'}})}));
-JS
-)"
+echo "$before"
+docker exec -i -e AUDIT_OWNER="$owner" brandhub-db-backup python -B - <<'PY'
+import json
+import os
+import subprocess
+from urllib.parse import urlsplit
+
+owner = os.environ["AUDIT_OWNER"]
+uri = os.environ.get("MONGO_URI")
+if not uri:
+    raise SystemExit("Atlas connection unavailable")
+database = urlsplit(uri).path.strip("/") or "brandhub"
+if database == "admin":
+    raise SystemExit("Application database must be verified")
+
+def read_rows(collection, query, fields):
+    result = subprocess.run(
+        ["mongoexport", "--config=/dev/stdin", "--db", database, "--collection", collection,
+         "--query", json.dumps(query), "--fields", fields, "--limit", "1001", "--quiet"],
+        input=json.dumps({"uri": uri}), capture_output=True, text=True, timeout=20)
+    if result.returncode:
+        raise SystemExit("Atlas read failed for " + collection)
+    rows = [json.loads(line) for line in result.stdout.splitlines() if line]
+    if len(rows) > 1000:
+        raise SystemExit("Inventory limit exceeded")
+    return rows
+
+files = read_rows("materials", {"owner_user_id": owner}, "_id,status,file_size,scope_type,quota_released_at")
+ids = [row["_id"] for row in files]
+ids.extend(item["$oid"] for item in list(ids) if isinstance(item, dict) and "$oid" in item)
+versions = read_rows("material_versions", {"object_deleted_at": None,
+    "$or": [{"owner_user_id": owner}, {"material_id": {"$in": ids}}]}, "file_size")
+legacy = read_rows("materials", {"created_by": owner, "visibility": "CLIENT",
+    "scope_type": {"$ne": "CLIENT_VAULT"}}, "_id")
+def totals(rows):
+    sizes = [row["file_size"] for row in rows if isinstance(row.get("file_size"), int) and row["file_size"] >= 0]
+    return {"count":len(rows), "bytes":sum(sizes), "invalid":len(rows)-len(sizes)}
+
+ready = [row for row in files if row.get("scope_type") == "CLIENT_VAULT"
+         and row.get("status") == "READY" and not row.get("quota_released_at")]
+print(json.dumps({"ready": totals(ready), "other":len(files)-len(ready),
+                  "versions":totals(versions), "legacy":len(legacy)}))
+if not ready:
+    raise SystemExit("No active files, verify database target")
+PY
 after=$(ledger)
 test "$before" = "$after"
 echo "$after"
+
