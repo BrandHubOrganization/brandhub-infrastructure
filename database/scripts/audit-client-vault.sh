@@ -6,6 +6,7 @@ owner=$(read_pg <<'SQL'
 SELECT id FROM users WHERE encode(sha256(convert_to(lower(email),'UTF8')),'hex')='57e7cddccd8787416d8d4ce4fc6e725e04b2bb08866aee09b8729f94c334d578';
 SQL
 )
+test "$(echo "$owner" | wc -l)" -eq 1
 echo "$owner" | grep -Eq '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' || exit 2
 ledger() {
 read_pg <<SQL
@@ -14,11 +15,11 @@ SQL
 }
 before=$(ledger)
 docker exec -i -e AUDIT_OWNER="$owner" brandhub-mongodb mongosh --quiet --nodb --eval "$(cat <<'JS'
-const db = connect('mongodb://localhost:27017/brandhub');
+const catalog = connect('mongodb://localhost:27017/brandhub');
 const owner = process.env.AUDIT_OWNER;
-const files = db.materials.find({owner_user_id:owner},{status:1,file_size:1,scope_type:1,s3_key:1,storage_provider:1,quota_released_at:1}).limit(1001).toArray();
+const files = catalog.materials.find({owner_user_id:owner},{status:1,file_size:1,scope_type:1,s3_key:1,storage_provider:1,quota_released_at:1}).limit(1001).toArray();
 if(files.length>1000) throw Error('inventory limit');
-const versions = db.material_versions.find({$or:[{owner_user_id:owner},{material_id:{$in:files.map(f=>f._id.toString())}}],object_deleted_at:null},{file_size:1,material_id:1,s3_key:1,storage_provider:1}).limit(1001).toArray();
+const versions = catalog.material_versions.find({$or:[{owner_user_id:owner},{material_id:{$in:files.map(f=>f._id.toString())}}],object_deleted_at:null},{file_size:1,material_id:1,s3_key:1,storage_provider:1}).limit(1001).toArray();
 if(versions.length>1000) throw Error('version limit');
 const report = rows => {
  const sum=rows.reduce((n,r)=>r.file_size==null?n:n+BigInt(r.file_size.toString()),0n);
@@ -26,7 +27,7 @@ const report = rows => {
 };
 const byState={};
 for(const f of files){const k=[f.scope_type,f.status,f.quota_released_at?'released':'unreleased'].join('/');(byState[k]??=[]).push(f);}
-print(JSON.stringify({inventory:Object.fromEntries(Object.entries(byState).map(([k,v])=>[k,report(v)])),versions:report(versions),legacy:db.materials.countDocuments({created_by:owner,visibility:'CLIENT',scope_type:{$ne:'CLIENT_VAULT'}})}));
+print(JSON.stringify({inventory:Object.fromEntries(Object.entries(byState).map(([k,v])=>[k,report(v)])),versions:report(versions),legacy:catalog.materials.countDocuments({created_by:owner,visibility:'CLIENT',scope_type:{$ne:'CLIENT_VAULT'}})}));
 JS
 )"
 after=$(ledger)
