@@ -2,6 +2,11 @@ name: Audit Client Vault usage
 
 on:
   workflow_dispatch:
+    inputs:
+      media:
+        description: Check FPTU demo media instead of Vault
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,7 +27,11 @@ jobs:
           retry-max-attempts: 3
       - name: Verify production account before SSM
         run: test "$(aws sts get-caller-identity --query Account --output text)" = '957227302183'
+      - name: Check FPTU media and rate limits
+        if: inputs.media
+        run: python3 database/scripts/fptu-media.py
       - name: Read quota and catalog totals on core
+        if: "!inputs.media"
         shell: bash
         run: |
           set -euo pipefail
