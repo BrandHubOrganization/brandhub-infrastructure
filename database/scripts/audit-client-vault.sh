@@ -15,8 +15,13 @@ SQL
 }
 before=$(ledger)
 echo "$before"
+profiles=$(read_pg <<SQL
+SELECT coalesce(json_agg(id),'[]') FROM client_profiles WHERE user_id='$owner';
+SQL
+)
+inventory=$(
 docker exec brandhub-business-service sh -ec 'test -n "$MONGODB_URI" && printf "%s\n%s\n" "$MONGODB_URI" "${MONGODB_DATABASE:-brandhub}"' |
-docker run --rm -i --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --cap-drop ALL --security-opt no-new-privileges --user 1000:1000 -e HOME=/tmp -e AUDIT_OWNER="$owner" --entrypoint mongosh mongo:7.0 --quiet --norc --nodb --eval "$(cat <<'JS'
+docker run --rm -i --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --cap-drop ALL --security-opt no-new-privileges --user 1000:1000 -e HOME=/tmp -e PROFILES="$profiles" -e AUDIT_OWNER="$owner" --entrypoint mongosh mongo:7.0 --quiet --norc --nodb --eval "$(cat <<'JS'
 try {
 const [uri, database] = require('fs').readFileSync(0, 'utf8').trim().split('\n');
 if (!uri || !database) throw Error();
@@ -32,7 +37,23 @@ const report = rows => {
 };
 const byState={};
 for(const f of files){const k=[f.scope_type,f.status,f.quota_released_at?'released':'unreleased'].join('/');(byState[k]??=[]).push(f);}
-print(JSON.stringify({inventory:Object.fromEntries(Object.entries(byState).map(([k,v])=>[k,report(v)])),versions:report(versions),legacy:catalog.materials.countDocuments({created_by:owner,visibility:'CLIENT',scope_type:{$ne:'CLIENT_VAULT'}})}));
+const profiles = JSON.parse(process.env.PROFILES);
+const legacy = catalog.materials.find({created_by:owner,visibility:'CLIENT',scope_type:{$ne:'CLIENT_VAULT'}},
+  {scope_type:1,status:1,storage_provider:1,client_profile_id:1,workspace_id:1,s3_key:1,file_size:1,owner_user_id:1}).limit(1001).toArray();
+const keys = new Set(files.map(f=>f.s3_key));
+const groups = {};
+for (const row of legacy) {
+  const group = [row.scope_type || 'unset',row.status,row.storage_provider,
+    profiles.includes(row.client_profile_id)?'linked':row.client_profile_id?'different':'none',
+    row.workspace_id?'workspace':'noWorkspace',row.owner_user_id?'owned':'unowned'].join('/');
+  (groups[group]??=[]).push(row);
+}
+const summarize = groups => Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,report(v)]));
+const overlap = legacy.filter(row=>keys.has(row.s3_key)).length;
+print(JSON.stringify({inventory:summarize(byState),versions:report(versions),legacy:summarize(groups),overlap,distinctKeys:keys.size}));
+const ids = rows => rows.map(row=>row._id.toString()).join(',');
+print(ids(files));
+print(ids(legacy));
 if (!files.length) quit(3);
 } catch (err) {
   print("Catalog read unavailable");
@@ -40,6 +61,19 @@ if (!files.length) quit(3);
 }
 JS
 )" 2>/dev/null || { echo 'Catalog unavailable; verify runtime and Atlas target' >&2; exit 1; }
+)
+echo "$inventory" | head -n 1
+vault_ids=$(echo "$inventory" | sed -n '2p')
+legacy_ids=$(echo "$inventory" | sed -n '3p')
+for ids in "$vault_ids" "$legacy_ids"; do
+  case "$ids" in *[!a-zA-Z0-9,_:-]*|'') exit 4;; esac
+  read_pg <<SQL
+SELECT json_build_object('agencyEntries',count(*) FILTER (WHERE owner_user_id IS NULL),
+  'agencyBytes',coalesce(sum(used_delta) FILTER (WHERE owner_user_id IS NULL),0),
+  'ownerEntries',count(*) FILTER (WHERE owner_user_id IS NOT NULL))
+FROM storage_usage_entries WHERE material_id=ANY(string_to_array('$ids',','));
+SQL
+done
 after=$(ledger)
 test "$before" = "$after"
 echo "$after"
