@@ -16,6 +16,9 @@ opts = ["--command-id",cid,"--instance-id",instance]
 aws("ssm","wait","command-executed",*opts)
 result = aws("ssm","get-command-invocation",*opts)
 if result.get("Status") != "Success":
+    print(result.get("Status"),result.get("ResponseCode"),result.get("failure"),
+          re.findall(r"audit-error-[\w-]+",result.get("StandardOutputContent","")),
+          re.findall(r"SyntaxError|not found|permission denied|No such container|MongoServerError|TypeError|Invalid|unexpected|ReferenceError", result.get("StandardErrorContent",""))[:8])
     raise SystemExit("SSM failed "+cid)
 bucket, rate, inventory = result["StandardOutputContent"].strip().splitlines()
 if not re.fullmatch("[a-z0-9.-]+",bucket) or not rate.isdigit():
