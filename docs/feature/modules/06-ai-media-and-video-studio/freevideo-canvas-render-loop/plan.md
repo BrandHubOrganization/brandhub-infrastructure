@@ -1,0 +1,2 @@
+# Plan
+Observed browser failure: React Maximum update depth exceeded at React Flow setNodes/publishNodes. FreeVideoCanvas recreates nodes each render, stores new position/selection maps for dimension-only callbacks, and derives image ids from a fresh parent array; connection notifications then repeatedly update parent inputs. Stabilize semantic image ids and memoize controlled nodes; preserve state references for unchanged position/selection callbacks. Keep current route and APIs.

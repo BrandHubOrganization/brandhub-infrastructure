@@ -1,0 +1,2 @@
+# FreeVideo canvas render stability
+Repair the blank /workspaces/:id/product-video page on feature/freevideo-worker without changing FreeVideo generation, per-user templates, chat, route access, or visual design. Acceptance: initial load remains mounted; image add/remove, prompt typing, node drag/selection and reset work without Maximum update depth exceeded. Existing Vietnamese/English keys and Light/Dark tokens remain unchanged. Verify desktop, narrow layout and keyboard input.
