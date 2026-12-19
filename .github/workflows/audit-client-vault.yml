@@ -2,11 +2,6 @@ name: Audit Client Vault usage
 
 on:
   workflow_dispatch:
-    inputs:
-      reconcile:
-        description: "Insert the verified missing demo row once"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -32,9 +27,6 @@ jobs:
         run: |
           set -euo pipefail
           instance=i-0a1d0f411449c4349
-          if [[ "${{ inputs.reconcile }}" == true && "$GITHUB_REF" == refs/heads/develop ]]; then
-            sed -i '1i REPAIR=yes' database/scripts/audit-client-vault.sh
-          fi
           command=$(jq -cn --rawfile script database/scripts/audit-client-vault.sh '{commands:[$script]}')
           id=$(aws ssm send-command --document-name AWS-RunShellScript --instance-ids "$instance" \
             --parameters "$command" --comment 'Audit Client Vault usage' \

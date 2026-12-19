@@ -21,7 +21,7 @@ SQL
 )
 inventory=$(
 docker exec brandhub-business-service sh -ec 'test -n "$MONGODB_URI" && printf "%s\n%s\n" "$MONGODB_URI" "${MONGODB_DATABASE:-brandhub}"' |
-docker run --rm -i --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --cap-drop ALL --security-opt no-new-privileges --user 1000:1000 -e HOME=/tmp -e REPAIR="${REPAIR:-no}" -e PROFILES="$profiles" -e AUDIT_OWNER="$owner" --entrypoint mongosh mongo:7.0 --quiet --norc --nodb --eval "$(cat <<'JS'
+docker run --rm -i --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --cap-drop ALL --security-opt no-new-privileges --user 1000:1000 -e HOME=/tmp -e PROFILES="$profiles" -e AUDIT_OWNER="$owner" --entrypoint mongosh mongo:7.0 --quiet --norc --nodb --eval "$(cat <<'JS'
 try {
 const [uri, database] = require('fs').readFileSync(0, 'utf8').trim().split('\n');
 if (!uri || !database) throw Error();
@@ -54,15 +54,6 @@ print(JSON.stringify({inventory:summarize(byState),versions:report(versions),leg
 const ids = rows => rows.map(row=>row._id.toString()).join(',');
 print(ids(files));
 print(ids(legacy));
-if (process.env.REPAIR === 'yes') {
-  const personal = byState['CLIENT_VAULT/READY/unreleased'] || [];
-  const workspace = groups['WORKSPACE/READY/SYSTEM_S3/linked/workspace/unowned'] || [];
-  if (files.length !== 4 || personal.length !== 4 || keys.size !== 4 ||
-      files.some(f=>!f.s3_key || f.storage_provider !== 'SYSTEM_S3') ||
-      files.map(f=>Number(f.file_size)).sort((a,b)=>a-b).join(',') !== '121206,189404,216408,226095' ||
-      legacy.length !== 11 || workspace.length !== 11 || report(workspace).bytes !== '2294564' ||
-      overlap || versions.length) quit(4);
-}
 if (!files.length) quit(3);
 } catch (err) {
   print("Catalog read unavailable");
@@ -86,23 +77,3 @@ done
 after=$(ledger)
 test "$before" = "$after"
 echo "$after"
-
-if [ "${REPAIR:-no}" = yes ]; then
-  test "$(date -u +%F)" = 2026-12-19
-  docker exec -i brandhub-postgres sh -ec 'psql -XAtq -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<SQL
-BEGIN ISOLATION LEVEL SERIALIZABLE;
-SET LOCAL lock_timeout='3s';
-SET LOCAL statement_timeout='10s';
-SELECT 1 FROM users WHERE id='$owner' FOR UPDATE;
-INSERT INTO client_vault_storage_usage(user_id, used_bytes, reserved_bytes, version, inventory_verified_at, updated_at)
-SELECT '$owner',753113,0,1,now(),now()
-WHERE NOT EXISTS (SELECT 1 FROM agency_storage_reservations WHERE (owner_user_id='$owner' AND state='RESERVED') OR material_id=ANY(string_to_array('$vault_ids',',')))
-AND NOT EXISTS (SELECT 1 FROM storage_usage_entries WHERE material_id=ANY(string_to_array('$vault_ids',',')))
-AND NOT EXISTS (SELECT 1 FROM client_vault_quota_releases WHERE owner_user_id='$owner')
-AND NOT EXISTS (SELECT 1 FROM repository_vault_migration_receipts WHERE owner_user_id='$owner')
-ON CONFLICT (user_id) DO NOTHING
-RETURNING 'inserted', used_bytes,reserved_bytes;
-COMMIT;
-SQL
-  ledger
-fi
