@@ -16,7 +16,7 @@ for (const [workspace_id,names] of [
  const files=catalog.materials.find({workspace_id,$or:[{name},{original_name:name}]}).limit(6).toArray();
  for(const f of files){
  const id=String(f._id);
- const add=(r,type)=>list.push({name,id:String(r._id),type,key:r.s3_key,size:Number(r.file_size),state:r.status,deleted:!!r.deleted_at});
+ const add=(r,type)=>list.push({name,id:String(r._id),type,key:r.s3_key,size:Number(r.file_size),ws:workspace_id,state:r.status,deleted:!!r.deleted_at});
  add(f,"current");
  for(const v of catalog.material_versions.find({material_id:id}).limit(6).toArray())add(v,"version");
  if(f.content_hash)for(const copy of catalog.materials.find({workspace_id,content_hash:f.content_hash,_id:{$ne:f._id}}).limit(5).toArray())add(copy,"sameHash");
@@ -38,13 +38,28 @@ def call(*args):
         return {"error":m[1] if m else "unknown"}
     return json.loads(r.stdout)
 keys=[]
+prefixes=set()
 print("CLI",bool(shutil.which("aws")))
 for row in rows:
     k=row.pop("key",None)
     if row["type"]=="sameHash" or not k: continue
+    ws=row.pop("ws")
+    if ws+"/" in k:
+        prefixes.add(k.split(ws+"/",1)[0]+ws+"/")
     if k not in keys: keys.append(k)
     print(json.dumps(row),"keyGroup",keys.index(k))
 if shutil.which("aws"):
+    print("Scoped prefixes",len(prefixes))
+    for prefix in sorted(prefixes):
+        if prefix.startswith("-") or ".." in prefix: continue
+        result=call("list-objects-v2","--bucket",bucket,"--prefix",prefix,"--max-items","3000")
+        objects=result.get("Contents",[])
+        print("Object count",len(objects),result.get("error"),"partial",bool(result.get("NextToken")))
+        for o in objects:
+            key=o["Key"]
+            if o["Size"] in (210208,262152,210608,4616) or re.search("fpt_water_scene|fptu-workshop-4x5",key,re.I):
+                import hashlib
+                print("Candidate",hashlib.sha256(key.encode()).hexdigest()[:16],o["Size"])
     for i,k in enumerate(keys):
         if k.startswith("-") or ".." in k: continue
         for b in [bucket,"brandhub-media-134875421878"]:
