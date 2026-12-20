@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.5)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.6)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.6.5";
+  const KIT_VERSION = "1.6.6";
   if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
   window.__BH_KIT_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
@@ -2383,6 +2383,10 @@
     const scope = path.match(/^\/(workspaces|agency)\/([^/]+)(?:\/|$)/);
     if (scope) {
       const [, kind, id] = scope;
+      // Reserved routes have no resource ID. Never probe them as tenants.
+      if (kind === "workspaces" ? /^(create|templates)$/i.test(id) : /^(create|invitations)$/i.test(id)) {
+        return null;
+      }
       return await fetchScopedRole(kind, id, session);
     }
 

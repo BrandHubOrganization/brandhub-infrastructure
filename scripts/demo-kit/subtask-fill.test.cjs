@@ -30,8 +30,8 @@ const PRESETS = globalThis.__BH_DEMO_PRESETS__;
 test('manifest and presets agree on the demo kit version and popup reflects 3-scene Nước FPT flow', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   const popupJs = fs.readFileSync(path.join(EXT_DIR, 'popup/popup.js'), 'utf8');
-  assert.equal(manifest.version, '1.6.5');
-  assert.equal(PRESETS.VERSION, '1.6.5');
+  assert.equal(manifest.version, '1.6.6');
+  assert.equal(PRESETS.VERSION, '1.6.6');
   assert.equal(manifest.version, PRESETS.VERSION);
   assert.ok(popupJs.includes('3 cảnh quay Nước FPT'));
   assert.ok(popupJs.includes('res.sceneCount'));
@@ -674,6 +674,10 @@ test('admin bootstrap and rate-limited tabs do not repeatedly probe workspace ro
       window.fetch = async () => { n++; return new Response('', {status:429, headers:{'Retry-After':'60'}}); };
       const kit = window.__BH_CONTENT_KIT__;
       await kit.getCurrentRole();
+      for (const path of ['/workspaces/create', '/workspaces/templates', '/agency/create', '/agency/invitations']) {
+        history.pushState({}, '', path);
+        await kit.getCurrentRole();
+      }
       const before = n;
       history.pushState({}, '', '/workspaces/test/tasks');
       await kit.getCurrentRole();
