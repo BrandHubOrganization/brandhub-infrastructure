@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.6)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.7)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.6.6";
+  const KIT_VERSION = "1.6.7";
   if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
   window.__BH_KIT_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
@@ -2447,6 +2447,20 @@
     return "https://api.brandhub.id.vn";
   }
 
+  // Keep backoff outside the 35s message channel, including across popup reloads.
+  let auditFlight;
+  const waitKey = "bh-kit:se08:retryUntil";
+  function readAdminAudit(session) {
+    const retryAt = Number(sessionStorage.getItem(waitKey));
+    if (retryAt > Date.now()) throw Object.assign(new Error("HTTP 429"), {status:429, retryAt});
+    if (auditFlight?.user === session.user.id) return auditFlight.promise;
+    const flight = {user:session.user.id};
+    auditFlight = flight;
+    flight.promise = apiAuthedJson("/api/v1/admin/demo/se08/audit", "GET", session.accessToken)
+      .finally(() => { if (auditFlight === flight) auditFlight = null; });
+    return flight.promise;
+  }
+
   async function apiAuthedJson(path, method, token, bodyObj) {
     const apiBase = resolveApiGatewayBase();
     const opts = {
@@ -2460,7 +2474,16 @@
     if (bodyObj !== undefined) {
       opts.body = JSON.stringify(bodyObj);
     }
+    const admin = path.startsWith("/api/v1/admin/demo/se08/");
+    if (admin) opts.signal = AbortSignal.timeout(20000);
     let resp = await fetch(apiBase + path, opts);
+    if (admin && resp.status === 429) {
+      const value = resp.headers.get("Retry-After")?.trim() || "";
+      const ms = /^\d+$/.test(value) ? Number(value)*1000 : Date.parse(value)-Date.now();
+      const retryAt = Date.now() + Math.max(1000, Number.isFinite(ms) ? ms : 60000) + 500;
+      sessionStorage.setItem(waitKey, String(retryAt));
+      throw Object.assign(new Error("HTTP 429"), {status:429, retryAt});
+    }
     if (resp.status === 429) {
       const retryAfter = Number(resp.headers.get("Retry-After")) || 3;
       await sleep(Math.min(Math.max(retryAfter, 1) * 1000 + 400, 62000));
@@ -2469,7 +2492,7 @@
     const json = await resp.json().catch(() => null);
     if (!resp.ok) {
       const msg = (json && json.error && json.error.message) || ("HTTP " + resp.status);
-      throw new Error(msg);
+      throw Object.assign(new Error(msg), {status:resp.status});
     }
     return json ? json.data : null;
   }
@@ -2627,7 +2650,7 @@
               (["/reset", "/reset-week-three"].includes(detail.subPath) && detail.method === "POST"))) {
           throw new Error("Thao tác dữ liệu không được hỗ trợ.");
         }
-        const adminData = await apiAuthedJson(
+        const adminData = detail.method === "GET" ? await readAdminAudit(session) : await apiAuthedJson(
           "/api/v1/admin/demo/se08" + (detail.subPath || "/audit"),
           detail.method || "GET",
           session.accessToken,
@@ -2649,7 +2672,7 @@
     } catch (err) {
       window.dispatchEvent(
         new CustomEvent("__bh_kit_res__", {
-          detail: { reqId: reqId, result: { ok: false, error: String((err && err.message) || err) } }
+          detail: { reqId: reqId, result: { ok: false, status: err?.status, retryAt: err?.retryAt, error: String((err && err.message) || err) } }
         })
       );
     }

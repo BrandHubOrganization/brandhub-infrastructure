@@ -30,8 +30,8 @@ const PRESETS = globalThis.__BH_DEMO_PRESETS__;
 test('manifest and presets agree on the demo kit version and popup reflects 3-scene Nước FPT flow', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   const popupJs = fs.readFileSync(path.join(EXT_DIR, 'popup/popup.js'), 'utf8');
-  assert.equal(manifest.version, '1.6.6');
-  assert.equal(PRESETS.VERSION, '1.6.6');
+  assert.equal(manifest.version, '1.6.7');
+  assert.equal(PRESETS.VERSION, '1.6.7');
   assert.equal(manifest.version, PRESETS.VERSION);
   assert.ok(popupJs.includes('3 cảnh quay Nước FPT'));
   assert.ok(popupJs.includes('res.sceneCount'));
@@ -686,4 +686,75 @@ test('admin bootstrap and rate-limited tabs do not repeatedly probe workspace ro
     });
     assert.deepEqual(calls,[0,1]);
   } finally { await browser.close(); }
+});
+
+test('Admin audit shares one request, respects cooldown, recovers, never replays POST', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.route('**/*', r => r.fulfill({contentType:'text/html',body:'<main></main>'}));
+    await page.goto('http://localhost:3000/admin');
+    await page.addScriptTag({path: BRIDGE_PATH});
+    const values = await page.evaluate(async () => {
+      const session = {user:{id:'demo'},systemRole:'ADMIN',accessToken:'fixture',isAuthenticated:true};
+      localStorage.setItem('brandhub-auth', JSON.stringify({state:session}));
+      let calls = 0, id = 0;
+      const now = Date.now();
+      Date.now = () => now;
+      window.fetch = async (_, opts) => {
+        const n = ++calls;
+        await new Promise(resolve => setTimeout(resolve,10));
+        if (n === 1 || opts.method === 'POST') return new Response('',{status:429,headers:{'Retry-After':'60'}});
+        return Response.json({data:{captionStatus:'DRAFT'}});
+      };
+      function send(method='GET') {
+        const reqId = String(++id);
+        return new Promise(resolve => {
+          function listen(e) {
+            if (e.detail.reqId !== reqId) return;
+            window.removeEventListener('__bh_kit_res__', listen);
+            resolve(e.detail.result);
+          }
+          window.addEventListener('__bh_kit_res__', listen);
+          window.dispatchEvent(new CustomEvent('__bh_kit_cmd__',{detail:{reqId,cmd:'ADMIN_API_FETCH',method,subPath:method==='GET'?'/audit':'/reset'}}));
+        });
+      }
+      const [a,b] = await Promise.all([send(),send()]);
+      const c = await send();
+      const before = calls;
+      Date.now = () => now + 61000;
+      const d = await send();
+      const e = await send('POST');
+      return [before,a.status,b.status,c.status,a.retryAt-now,d.data?.captionStatus,e.status,calls];
+    });
+    assert.deepEqual(values,[1,429,429,429,60500,'DRAFT',429,3]);
+  } finally { await browser.close(); }
+});
+
+test('popup skips non-Admin roles, coalesces checks and retries a limited read only once', async () => {
+  const src = fs.readFileSync(path.join(__dirname,'brandhub-demo-extension/popup/popup.js'),'utf8');
+  const code = src.slice(src.indexOf('  let statusFlight'),src.indexOf('  async function startHelperDbJob'));
+  const ctx = {
+    screenContext:{role:'Creator'}, helperPollTimer:null, helperState:{}, activeTabName:'data', render(){},
+    normalizeAudit:x=>x, clearTimeout(){}, setTimeout(fn){ timers.push(fn); },
+    helperFetch:async route=>{ assert.equal(route,'/health'); health++; return {reachable:false}; },
+    adminApiFetch:async route=>{ assert.equal(route,'/audit'); api++; return {status:429,retryAt:Date.now()+60000}; }
+  };
+  let health=0, api=0;
+  const timers=[];
+  require('node:vm').runInNewContext(code,ctx);
+  for (const role of ['Creator','Client','Guest','Owner']) {
+    ctx.screenContext.role=role;
+    await ctx.refreshHelperStatus(true);
+    await ctx.runHelperAudit();
+  }
+  assert.deepEqual([health,api],[0,0]);
+  ctx.screenContext.role='Admin';
+  await Promise.all([ctx.refreshHelperStatus(true),ctx.refreshHelperStatus(true)]);
+  await ctx.runHelperAudit();
+  assert.deepEqual([health,api,timers.length],[1,1,1]);
+  ctx.helperState.retryAt=0;
+  timers[0]();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual([api,timers.length],[2,1]);
 });

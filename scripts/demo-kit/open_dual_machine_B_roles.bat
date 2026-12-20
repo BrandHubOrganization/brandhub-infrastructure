@@ -73,7 +73,7 @@ if not defined B2_EXE (
 )
 
 echo [MAY B - TV PHAI] %APP_URL%
-echo Thu muc nap Kit mot lan (v1.6.6): "%EXT_DIR%"
+echo Thu muc nap Kit mot lan (v1.6.7): "%EXT_DIR%"
 if /i "%CHECK%"=="--check" (
     echo B2_Client: "%B2_EXE%" --user-data-dir="%B2_PROFILE%"
     echo B1_Creator: "%B1_EXE%" --user-data-dir="%B1_PROFILE%"

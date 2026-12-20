@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.6 · Multi-Browser)
+ * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.7 · Multi-Browser)
  * Includes:
  *   1. Màn hình: Context-aware 1-click quick-fill + Copy chips
  *   2. Demo và Q&A: Tìm và mở màn hình trình chiếu
@@ -105,7 +105,7 @@
 
   async function sendTabMessageWithFallback(tabId, msg) {
     const first = await tabsSendMessage(tabId, msg);
-    if (first) return first;
+    if (first || (msg.type === "ADMIN_API_FETCH" && msg.method === "POST")) return first;
 
     await new Promise(function (resolve) {
       try {
@@ -244,7 +244,7 @@
       subPath,
       method: method || "GET"
     });
-    return { reachable: Boolean(result?.ok), status: result?.ok ? 200 : 0, data: result?.data };
+    return { reachable: Boolean(result?.ok), status: result?.ok ? 200 : result?.status || 0, retryAt: result?.retryAt, data: result?.data };
   }
 
   async function helperFetch(path, method) {
@@ -265,19 +265,17 @@
     }
   }
 
-  async function refreshHelperStatus(triggerAuditIfMissing) {
-    const [rHelper, rHttps] = await Promise.all([
-      helperFetch("/health", "GET"),
-      triggerAuditIfMissing && !helperState.audit ? adminApiFetch("/audit", "GET") : Promise.resolve(null)
-    ]);
+  let statusFlight;
+  let retryTimer;
+  function refreshHelperStatus(checkAudit) {
+    if (screenContext?.role !== "Admin") return;
+    if (!statusFlight) statusFlight = checkHelper(checkAudit).finally(() => { statusFlight = null; });
+    return statusFlight;
+  }
 
+  async function checkHelper(triggerAuditIfMissing) {
+    const rHelper = await helperFetch("/health", "GET");
     helperState.checked = true;
-    if (rHttps && rHttps.reachable && rHttps.data) {
-      helperState.apiOnline = true;
-      helperState.mode = "https";
-      helperState.audit = normalizeAudit(rHttps.data);
-    }
-
     if (rHelper.reachable && rHelper.data && rHelper.data.ok) {
       helperState.online = true;
       helperState.target = rHelper.data.target || null;
@@ -287,6 +285,7 @@
       helperState.job = rHelper.data.job || null;
     } else {
       helperState.online = false;
+      helperState.job = null;
       stopHelperPolling();
     }
 
@@ -306,9 +305,8 @@
       }
     }
 
-    if (triggerAuditIfMissing && !helperState.audit && !helperState.loadingAudit && (!helperState.job || !helperState.job.running)) {
-      runHelperAudit();
-      return;
+    if (triggerAuditIfMissing && !helperState.apiOnline && !(helperState.retryAt > Date.now()) && !helperState.loadingAudit && (!helperState.job || !helperState.job.running)) {
+      return runHelperAudit();
     }
     if (activeTabName === "data") render();
   }
@@ -327,8 +325,11 @@
     }
   }
 
-  async function runHelperAudit() {
-    if (helperState.loadingAudit) return;
+  async function runHelperAudit(auto = false) {
+    if (screenContext?.role !== "Admin" || helperState.loadingAudit || helperState.retryAt > Date.now()) return;
+    clearTimeout(retryTimer);
+    helperState.retryAt = 0;
+    helperState.apiError = "";
     helperState.loadingAudit = true;
     helperState.notice = { ok: true, text: "" };
     render();
@@ -347,6 +348,25 @@
       return;
     }
 
+    helperState.apiOnline = false;
+    const limited = httpsRes.status === 429;
+    helperState.apiError = limited ? "Admin API 429 · Có thể kiểm tra lại lúc " +
+      new Date(httpsRes.retryAt).toLocaleTimeString("vi-VN")
+      : "Admin API · " + (httpsRes.status ? "HTTP " + httpsRes.status : "Kiểm tra phiên Admin và tải lại tab");
+    if (limited) {
+      helperState.retryAt = httpsRes.retryAt;
+      if (auto !== true && httpsRes.retryAt - Date.now() < 2147483647) {
+        retryTimer = setTimeout(() => {
+          if (activeTabName === "data") runHelperAudit(true);
+        }, Math.max(0, httpsRes.retryAt - Date.now()));
+      }
+    }
+    if (limited || !helperState.online || [401,403].includes(httpsRes.status)) {
+      helperState.loadingAudit = false;
+      helperState.notice = {ok:false, text:helperState.apiError};
+      render();
+      return;
+    }
     const r = await helperFetch("/audit", "POST");
     helperState.loadingAudit = false;
     if (r.reachable && r.data && r.data.ok) {
@@ -370,10 +390,12 @@
     helperState.confirmKind = "";
     helperState.notice = { ok: true, text: "" };
 
+    let httpsResetStatus;
     if (kind === "reset") {
       helperState.resettingHttps = true;
       render();
       const httpsReset = await adminApiFetch("/reset", "POST");
+      httpsResetStatus = httpsReset.status;
       helperState.resettingHttps = false;
       if (httpsReset.reachable && httpsReset.data) {
         helperState.apiOnline = true;
@@ -390,17 +412,17 @@
       }
     }
 
-    const endpoint = kind === "seed" ? "/seed-se08" : "/reset-se08";
-    const r = await helperFetch(endpoint, "POST");
+    if (kind !== "seed") {
+      helperState.notice = {ok:false, text: httpsResetStatus === 429
+        ? "Admin API 429 · Không tự gửi lại lệnh reset. Hãy kiểm tra trạng thái trước khi thử lại."
+        : "Chưa có xác nhận từ Admin API. Kiểm tra lại trạng thái trước khi thử lại."};
+      render();
+      return;
+    }
+    const r = await helperFetch("/seed-se08", "POST");
     if (!r.reachable) {
       helperState.online = false;
-      helperState.notice = {
-        ok: false,
-        text:
-          kind === "seed"
-            ? "Nạp mẫu 6 bước cần chạy demo_extension_helper.py (:3998) trên máy cục bộ."
-            : "Không kết nối được Admin API lẫn Helper (:3998)."
-      };
+      helperState.notice = {ok:false, text:"Nạp mẫu 6 bước cần chạy demo_extension_helper.py (:3998) trên máy cục bộ."};
       render();
       return;
     }
@@ -659,8 +681,8 @@
         ${soloCardHtml}
         <div class="section-card">
           <div class="card-head">
-            <p class="card-title">Chưa kết nối được máy chủ dữ liệu</p>
-            <span class="badge-neutral">Ngoại tuyến</span>
+            <p class="card-title">${esc(helperState.apiError || "Đang kiểm tra Admin API…")}</p>
+            <span class="badge-neutral">Helper :3998 · Chưa chạy</span>
           </div>
           <p class="card-sub">
             Hãy đảm bảo Backend (<strong>${esc(apiBase)}</strong>) đang bật (để Reset 1 chạm qua HTTPS Admin API),
@@ -778,8 +800,8 @@
       ? (baseOrigin.includes("brandhub.id.vn") ? "HTTPS Prod API" : "Admin API :8080")
       : "Helper :3998";
     const connSubTxt = helperState.apiOnline
-      ? ("API: " + apiBase + (helperState.online ? " · Seed :3998 sẵn sàng" : " · Không cần Python/SSM"))
-      : ("PG: " + (t.pgHost || "localhost") + " · Mongo: " + (t.mongoHost || "localhost"));
+      ? ("API: " + apiBase + (helperState.online ? " · Seed :3998 sẵn sàng" : " · Helper :3998 chưa chạy (tùy chọn)"))
+      : ((helperState.apiError || "Admin API chưa xác minh") + " · PG: " + (t.pgHost || "localhost") + " · Mongo: " + (t.mongoHost || "localhost"));
 
     viewRoot.innerHTML = `
       <div class="section-card">
@@ -896,9 +918,7 @@
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-selected", active ? "true" : "false");
     });
-    if (tabName === "data" && screenContext?.role === "Admin") {
-      refreshHelperStatus(true);
-    }
+    if (tabName === "data" && screenContext?.role === "Admin" && helperState.checked) refreshHelperStatus(true);
     render();
   }
 
