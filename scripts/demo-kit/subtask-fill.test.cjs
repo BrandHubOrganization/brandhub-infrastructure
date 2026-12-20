@@ -33,6 +33,9 @@ test('manifest and presets agree on the demo kit version and popup reflects 3-sc
   assert.equal(manifest.version, '1.6.7');
   assert.equal(PRESETS.VERSION, '1.6.7');
   assert.equal(manifest.version, PRESETS.VERSION);
+  assert.equal(manifest.manifest_version, 3);
+  assert.deepEqual(manifest.background, {service_worker:'background.js'});
+  assert.ok(fs.existsSync(path.join(EXT_DIR, manifest.background.service_worker)));
   assert.ok(popupJs.includes('3 cảnh quay Nước FPT'));
   assert.ok(popupJs.includes('res.sceneCount'));
   assert.ok(popupJs.includes('screenContext?.role !== "Admin" && screenContext?.role !== "Owner"'));

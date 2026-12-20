@@ -21,17 +21,8 @@
     "http://127.0.0.1:3998/*",
     "http://localhost:3998/*"
   ],
-  "browser_specific_settings": {
-    "gecko": {
-      "id": "content-kit@se08digital.vn",
-      "strict_min_version": "128.0"
-    }
-  },
   "background": {
-    "service_worker": "background.js",
-    "scripts": [
-      "background.js"
-    ]
+    "service_worker": "background.js"
   },
   "action": {
     "default_title": "FPTU Campaign Content Kit",
