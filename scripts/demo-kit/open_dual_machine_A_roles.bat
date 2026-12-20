@@ -30,7 +30,7 @@ if not defined EDGE (
 )
 
 echo [MAY A - TV TRAI] %APP_URL%
-echo Thu muc nap Kit mot lan (v1.6.5): "%EXT_DIR%"
+echo Thu muc nap Kit mot lan (v1.6.6): "%EXT_DIR%"
 if /i "%CHECK%"=="--check" (
     echo A3_Admin: "%EDGE%" --user-data-dir="%PROFILE_ROOT%\A3_Admin_Edge"
     echo A2_Owner: "%CHROME%" --user-data-dir="%PROFILE_ROOT%\A2_Owner_Chrome"
