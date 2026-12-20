@@ -163,7 +163,13 @@ resource "aws_s3_bucket_policy" "repository" {
         Effect    = "Allow"
         Principal = "*"
         Action    = "s3:GetObject"
-        Resource  = "${aws_s3_bucket.repository.arn}/image/*"
+        Resource = [
+          "${aws_s3_bucket.repository.arn}/image/*",
+          "${aws_s3_bucket.repository.arn}/*/images/*",
+          "${aws_s3_bucket.repository.arn}/posts/*",
+          "${aws_s3_bucket.repository.arn}/qwen-ambassador/*",
+          "${aws_s3_bucket.repository.arn}/ai/*"
+        ]
       }
     ]
   })
