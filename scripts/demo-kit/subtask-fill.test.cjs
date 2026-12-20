@@ -807,3 +807,21 @@ test('Admin Alt+1 follows the active view without leaking revenue actions to oth
     for(const role of ['Guest','Owner','Manager','Creator','Client']) assert.equal(PRESETS.matchScreenContext(path,query,role).actions.length,0);
   }
 });
+test('Admin refresh sends one event and never clicks a similar page button', async () => {
+ const browser = await chromium.launch();
+ try {
+   const page=await browser.newPage();
+   await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<main><button>Làm mới</button></main>'}));
+   await page.goto('http://localhost:3000/admin?view=abTesting');
+   await page.addScriptTag({path:BRIDGE_PATH});
+   const result=await page.evaluate(async()=>{
+     let refresh=0,clicks=0;
+     window.addEventListener('bh:soft-refresh',()=>refresh++);
+     document.querySelector('button').onclick=()=>clicks++;
+     const run=()=>window.__BH_CONTENT_KIT__.executePreset('ADMIN_SYNC_DASHBOARD',{texts:{}});
+     const first=await run(),second=await run();
+     return [first.ok,second.ok,refresh,clicks];
+   });
+   assert.deepEqual(result,[true,false,1,0]);
+ }finally{await browser.close()}
+});
