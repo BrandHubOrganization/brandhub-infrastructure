@@ -30,8 +30,8 @@ const PRESETS = globalThis.__BH_DEMO_PRESETS__;
 test('manifest and presets agree on the demo kit version and popup reflects 3-scene Nước FPT flow', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   const popupJs = fs.readFileSync(path.join(EXT_DIR, 'popup/popup.js'), 'utf8');
-  assert.equal(manifest.version, '1.6.7');
-  assert.equal(PRESETS.VERSION, '1.6.7');
+  assert.equal(manifest.version, '1.6.8');
+  assert.equal(PRESETS.VERSION, '1.6.8');
   assert.equal(manifest.version, PRESETS.VERSION);
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.background, {service_worker:'background.js'});
@@ -760,4 +760,40 @@ test('popup skips non-Admin roles, coalesces checks and retries a limited read o
   timers[0]();
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual([api,timers.length],[2,1]);
+});
+
+test('SE08 reset receipt stays independent of readiness, never replays a write', async () => {
+  const src = fs.readFileSync(path.join(EXT_DIR,'popup/popup.js'),'utf8');
+  const code = src.slice(src.indexOf('  function normalizeAudit'),src.indexOf('  async function adminApiFetch'))
+    + src.slice(src.indexOf('  let statusFlight'),src.indexOf('  async function startHelperDbJob'));
+  const data = {taskStatus:'IN_PROGRESS',videoTaskStatus:'IN_PROGRESS',captionStatus:'DRAFT',
+    postStatus:'DRAFT',videoShootStatus:'DRAFT',pendingOrders:0,totalDraftArtifacts:0,checkedAt:'12:00'};
+  for (const status of [0,200,401,403,409,429,503,504]) {
+    const calls=[], timers=[];
+    const ctx = {helperState:{}, screenContext:{role:'Admin'},activeTabName:'data',
+      render(){}, clearTimeout(){}, setTimeout(fn,ms){ timers.push({fn,ms}); },
+      reloadAllBrandHubTabs: async()=>0,
+      adminApiFetch:async (path,method)=>{
+        calls.push(method+' '+path);
+        if (method==='GET' || status===200) return {reachable:true,status:200,data};
+        return {status,timedOut:!status,retryAt:Date.now()+60000};
+      }};
+    require('node:vm').runInNewContext(code,ctx);
+    assert.equal(ctx.normalizeAudit({}).baseline,false);
+    assert.equal(ctx.normalizeAudit({...data,pendingOrders:1}).baseline,false);
+    await Promise.all([ctx.resetWithReceipt(),ctx.resetWithReceipt()]);
+    if (status===429) {
+      assert.deepEqual(calls,['POST /reset']);
+      assert.ok(timers[0].ms>59000);
+      ctx.helperState.retryAt=0;
+      timers[0].fn();
+      await new Promise(resolve=>setImmediate(resolve));
+    }
+    const read = ![200,401,403].includes(status);
+    assert.deepEqual(calls,read?['POST /reset','GET /audit']:['POST /reset']);
+    assert.equal(ctx.helperState.resettingHttps,false);
+    assert.equal(ctx.helperState.receipt.includes('Admin API đã xác nhận'),status===200);
+    if (read) assert.equal(ctx.helperState.audit.baseline,true);
+    if (status && status!==200) assert.ok(ctx.helperState.receipt.includes(String(status)));
+  }
 });

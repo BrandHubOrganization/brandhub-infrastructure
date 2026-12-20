@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.7 · Multi-Browser)
+ * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.8 · Multi-Browser)
  * Includes:
  *   1. Màn hình: Context-aware 1-click quick-fill + Copy chips
  *   2. Demo và Q&A: Tìm và mở màn hình trình chiếu
@@ -221,8 +221,11 @@
         ? raw.connected_real_platforms
         : [];
     return {
-      caption_status: raw.captionStatus || raw.caption_status || "DRAFT",
-      video_shoot_status: raw.videoShootStatus || raw.video_shoot_status || "DRAFT",
+      baseline: raw.taskStatus === "IN_PROGRESS" && raw.videoTaskStatus === "IN_PROGRESS" &&
+        raw.captionStatus === "DRAFT" && raw.postStatus === "DRAFT" && raw.videoShootStatus === "DRAFT" &&
+        raw.totalDraftArtifacts === 0 && raw.pendingOrders === 0,
+      caption_status: raw.captionStatus || raw.caption_status || "—",
+      video_shoot_status: raw.videoShootStatus || raw.video_shoot_status || "—",
       total_draft_artifacts:
         raw.totalDraftArtifacts !== undefined ? raw.totalDraftArtifacts : (raw.total_draft_artifacts || 0),
       protected_agencies:
@@ -244,7 +247,7 @@
       subPath,
       method: method || "GET"
     });
-    return { reachable: Boolean(result?.ok), status: result?.ok ? 200 : result?.status || 0, retryAt: result?.retryAt, data: result?.data };
+    return { reachable: Boolean(result?.ok), status: result?.ok ? 200 : result?.status || 0, timedOut: result?.timedOut || result?.timeout, retryAt: result?.retryAt, data: result?.data };
   }
 
   async function helperFetch(path, method) {
@@ -352,7 +355,7 @@
     const limited = httpsRes.status === 429;
     helperState.apiError = limited ? "Admin API 429 · Có thể kiểm tra lại lúc " +
       new Date(httpsRes.retryAt).toLocaleTimeString("vi-VN")
-      : "Admin API · " + (httpsRes.status ? "HTTP " + httpsRes.status : "Kiểm tra phiên Admin và tải lại tab");
+      : "Admin API · " + adminFailure(httpsRes);
     if (limited) {
       helperState.retryAt = httpsRes.retryAt;
       if (auto !== true && httpsRes.retryAt - Date.now() < 2147483647) {
@@ -385,40 +388,65 @@
     render();
   }
 
+  function adminFailure(result) {
+    if (result.timedOut) return "Hết thời gian chờ phản hồi";
+    const reason = {
+      401: "Phiên đăng nhập hết hạn", 403: "Cần quyền Admin",
+      409: "Trạng thái dữ liệu xung đột", 429: "Đã đạt giới hạn yêu cầu",
+      500: "Lỗi máy chủ", 502: "Gateway không nhận được phản hồi hợp lệ",
+      503: "Dịch vụ tạm thời không khả dụng", 504: "Gateway hết thời gian chờ"
+    };
+    if (result.status === 200) return "Phản hồi thiếu dữ liệu xác nhận";
+    return result.status ? "HTTP " + result.status + " · " + (reason[result.status] || "Yêu cầu bị từ chối")
+      : "Không nhận được phản hồi từ tab Admin";
+  }
+
+  async function resetWithReceipt() {
+    if (helperState.resettingHttps || helperState.loadingAudit || helperState.retryAt > Date.now()) return;
+    clearTimeout(retryTimer);
+    helperState.resettingHttps = true;
+    helperState.receipt = "Đang chờ xác nhận reset SE08…";
+    helperState.audit = null;
+    render();
+    try {
+      const result = await adminApiFetch("/reset", "POST").catch(() => ({}));
+      if (result.reachable && result.data?.checkedAt) {
+        helperState.apiOnline = true;
+        helperState.mode = "https";
+        helperState.audit = normalizeAudit(result.data);
+        helperState.receipt = "Admin API đã xác nhận reset SE08.";
+        await reloadAllBrandHubTabs().catch(() => {});
+        return;
+      }
+      helperState.receipt = "Chưa xác nhận reset · " + adminFailure(result) + ". Không tự gửi lại.";
+      if ([401,403].includes(result.status)) {
+        helperState.apiOnline = false;
+        helperState.apiError = adminFailure(result);
+        return;
+      }
+      if (result.status === 429) {
+        const wait = Math.max(0, (result.retryAt || Date.now()+60000) - Date.now());
+        helperState.retryAt = Date.now()+wait;
+        helperState.notice = {ok:false,text:"Chỉ đọc lại trạng thái lúc " + new Date(helperState.retryAt).toLocaleTimeString("vi-VN")};
+        if (wait < 2147483647) retryTimer = setTimeout(() => {
+          if (activeTabName === "data") runHelperAudit(true);
+        }, wait);
+        return;
+      }
+      await runHelperAudit();
+    } finally {
+      helperState.resettingHttps = false;
+      render();
+    }
+  }
+
   async function startHelperDbJob(kind) {
-    if (screenContext?.role !== "Admin") return;
+    if (screenContext?.role !== "Admin" || helperState.resettingHttps || helperState.loadingAudit || helperState.retryAt > Date.now()) return;
     helperState.confirmKind = "";
     helperState.notice = { ok: true, text: "" };
 
-    let httpsResetStatus;
-    if (kind === "reset") {
-      helperState.resettingHttps = true;
-      render();
-      const httpsReset = await adminApiFetch("/reset", "POST");
-      httpsResetStatus = httpsReset.status;
-      helperState.resettingHttps = false;
-      if (httpsReset.reachable && httpsReset.data) {
-        helperState.apiOnline = true;
-        helperState.mode = "https";
-        helperState.audit = normalizeAudit(httpsReset.data);
-        const reloaded = await reloadAllBrandHubTabs();
-        const extraTxt = reloaded > 0 ? " (đã tự làm mới " + reloaded + " tab BrandHub)" : "";
-        helperState.notice = {
-          ok: true,
-          text: "✓ Đã Reset dữ liệu demo SE08 qua HTTPS Admin API!" + extraTxt
-        };
-        render();
-        return;
-      }
-    }
-
-    if (kind !== "seed") {
-      helperState.notice = {ok:false, text: httpsResetStatus === 429
-        ? "Admin API 429 · Không tự gửi lại lệnh reset. Hãy kiểm tra trạng thái trước khi thử lại."
-        : "Chưa có xác nhận từ Admin API. Kiểm tra lại trạng thái trước khi thử lại."};
-      render();
-      return;
-    }
+    if (kind === "reset") return resetWithReceipt();
+    if (kind !== "seed") return;
     const r = await helperFetch("/seed-se08", "POST");
     if (!r.reachable) {
       helperState.online = false;
@@ -674,6 +702,8 @@
       return;
     }
 
+    const receiptHtml = helperState.receipt
+      ? '<p class="card-sub" role="status">' + esc(helperState.receipt) + '</p>' : "";
     if (!helperState.apiOnline && !helperState.online) {
       const cmdStr = "python brandhub-docs-portal/scripts/demo/demo_extension_helper.py";
       const copied = feedback.id === "cp_helper_cmd";
@@ -682,7 +712,7 @@
         <div class="section-card">
           <div class="card-head">
             <p class="card-title">${esc(helperState.apiError || "Đang kiểm tra Admin API…")}</p>
-            <span class="badge-neutral">Helper :3998 · Chưa chạy</span>
+            <span class="badge-neutral">Helper tùy chọn</span>
           </div>
           <p class="card-sub">
             Hãy đảm bảo Backend (<strong>${esc(apiBase)}</strong>) đang bật (để Reset 1 chạm qua HTTPS Admin API),
@@ -691,6 +721,7 @@
           <button type="button" class="btn btn-primary ${copied ? "btn-done" : ""}" id="btn-copy-helper-cmd">
             <span>${esc(copied ? "✓ Đã chép lệnh khởi chạy Helper" : "Copy lệnh bật DB Helper (:3998)")}</span>
           </button>
+          ${receiptHtml}
           <button type="button" class="btn" id="btn-retry-helper">
             <span>Kiểm tra kết nối lại</span>
           </button>
@@ -707,7 +738,7 @@
     const t = helperState.target || {};
     const a = helperState.audit;
     const job = helperState.job;
-    const isRunning = Boolean((job && job.running) || helperState.resettingHttps);
+    const isRunning = Boolean((job && job.running) || helperState.resettingHttps || helperState.loadingAudit);
     const realPlatsTxt =
       a && a.connected_real_platforms && a.connected_real_platforms.length
         ? a.connected_real_platforms.join(", ")
@@ -800,7 +831,7 @@
       ? (baseOrigin.includes("brandhub.id.vn") ? "HTTPS Prod API" : "Admin API :8080")
       : "Helper :3998";
     const connSubTxt = helperState.apiOnline
-      ? ("API: " + apiBase + (helperState.online ? " · Seed :3998 sẵn sàng" : " · Helper :3998 chưa chạy (tùy chọn)"))
+      ? ("API: " + apiBase + (helperState.online ? " · Seed :3998 sẵn sàng" : ""))
       : ((helperState.apiError || "Admin API chưa xác minh") + " · PG: " + (t.pgHost || "localhost") + " · Mongo: " + (t.mongoHost || "localhost"));
 
     viewRoot.innerHTML = `
@@ -815,6 +846,8 @@
         ${auditGridHtml}
       </div>
 
+      ${receiptHtml}
+      ${a ? '<p class="card-sub">' + (a.baseline ? "SE08 đạt các điều kiện khởi đầu đã kiểm tra." : "Chưa xác minh đủ điều kiện khởi đầu SE08.") + '</p>' : ""}
       ${progressHtml}
       ${confirmHtml}
       ${noticeHtml}
@@ -851,9 +884,9 @@
       resetWeekThree.disabled = true;
       try {
         const result = await adminApiFetch("/reset-week-three", "POST");
-        status.textContent = result.reachable
+        status.textContent = result.reachable && result.data
           ? "Đã reset bài Tuần 3. Mở lại bài và kiểm tra Media, Caption đều là Bản nháp."
-          : "Chưa reset được bài Tuần 3. Kiểm tra phiên Admin, phiên bản máy chủ và trạng thái đăng.";
+          : "Chưa xác nhận reset bài Tuần 3 · " + adminFailure(result);
       } catch (_) {
         status.textContent = "Chưa nhận được xác nhận reset. Kiểm tra trạng thái bài trước khi thử lại.";
       } finally {
