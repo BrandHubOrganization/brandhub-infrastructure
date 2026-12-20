@@ -797,3 +797,13 @@ test('SE08 reset receipt stays independent of readiness, never replays a write',
     if (status && status!==200) assert.ok(ctx.helperState.receipt.includes(String(status)));
   }
 });
+test('Admin Alt+1 follows the active view without leaking revenue actions to other roles', () => {
+  const views = ['overview','users','agency','abTesting','growthHub','supportInbox','invoices','email','mailTemplates','mailBatches','mailSuppressions','crawl','trendPipeline','trends','trendGraph','trendReplay','academy','blog','moderation','plans','revenue','unknown','constructor'];
+  const routes = views.map(v=>['/admin','?view='+v]).concat(['system-health','workspace-templates','guide','credit-prices','invoices'].map(p=>['/admin/'+p,'?view=revenue']));
+  for (const [path, query] of routes) {
+    const {actions} = PRESETS.matchScreenContext(path,query,'Admin');
+    assert.equal(actions[0].id,'ADMIN_SYNC_DASHBOARD');
+    assert.equal(actions[0].label.includes('Doanh thu'),path==='/admin' && query==='?view=revenue',path+query);
+    for(const role of ['Guest','Owner','Manager','Creator','Client']) assert.equal(PRESETS.matchScreenContext(path,query,role).actions.length,0);
+  }
+});
