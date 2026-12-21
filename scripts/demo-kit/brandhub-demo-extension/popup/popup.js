@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.10 · Multi-Browser)
+ * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.11 · Multi-Browser)
  * Includes:
  *   1. Màn hình: Context-aware 1-click quick-fill + Copy chips
  *   2. Demo và Q&A: Tìm và mở màn hình trình chiếu
@@ -812,6 +812,12 @@
     const personalOnly = helperState.confirmKind === "personal";
     const canReset = screenContext?.role === "Admin" && !isRunning && !helperState.loadingAudit &&
       helperState.mode === "https" && Array.isArray(personalRows) && !(helperState.retryAt > Date.now());
+    const reason = helperState.loadingAudit ? "Đang kiểm tra dữ liệu…"
+      : isRunning ? "Đang xử lý yêu cầu…"
+      : helperState.retryAt > Date.now() ? "Đang giới hạn yêu cầu. Vui lòng đợi kiểm tra lại."
+      : helperState.mode !== "https" ? "Cần kết nối Admin API để reset."
+      : !Array.isArray(personalRows) ? "Admin API chưa trả danh sách Personal. Bấm Kiểm tra SE08 sau khi cập nhật backend."
+      : "";
     const states = {READY:"Sẵn sàng", PENDING:"Chưa reset", MISSING:"Thiếu cảnh hoặc kịch bản",
       BUSY:"Đang xử lý, bỏ qua", ERROR:"Chưa xác minh được"};
     const personalHtml = (personalRows || []).map(row => `
@@ -874,7 +880,7 @@
       ${receiptHtml}
       ${a ? '<p class="card-sub">' + (a.baseline ? "SE08 đạt các điều kiện khởi đầu đã kiểm tra." : "Chưa xác minh đủ điều kiện khởi đầu SE08.") + '</p>' : ""}
       ${progressHtml}
-      ${confirmHtml}
+      ${helperState.confirmKind === "seed" ? confirmHtml : ""}
       ${noticeHtml}
 
       ${soloCardHtml}
@@ -883,6 +889,8 @@
         <p class="card-sub">${esc(personalSummary(personalRows))}</p>
         ${personalHtml}
         <button type="button" class="btn" id="btn-ask-personal" ${canReset && personalRows.length ? "" : "disabled"}>Reset riêng Personal Studio</button>
+        ${personalOnly ? confirmHtml : ""}
+        ${canReset && !personalRows.length ? '<p class="card-sub">Không có task quay Personal để reset.</p>' : ""}
       </div>
 
       <div class="section-card">
@@ -893,6 +901,8 @@
         <button type="button" class="btn btn-primary" id="btn-ask-reset" ${canReset ? "" : "disabled"}>
           <span>Reset SE08 + Personal Studio</span>
         </button>
+        ${helperState.confirmKind === "reset" ? confirmHtml : ""}
+        ${reason ? '<p role="status" class="card-sub">' + esc(reason) + '</p>' : ""}
         <button type="button" class="btn" id="btn-reset-week-three" ${isRunning || screenContext?.role !== "Admin" ? "disabled" : ""}>
           Reset riêng bài Tuần 3
         </button>
@@ -925,15 +935,21 @@
       }
     });
 
-    document.getElementById("btn-ask-personal")?.addEventListener("click", () => {
-      helperState.confirmKind = "personal";
+    function askReset(kind) {
+      if (!canReset || (kind === "personal" && !personalRows.length)) return;
+      helperState.confirmKind = kind;
       render();
+      const cancel = document.getElementById("btn-cancel-confirm");
+      cancel?.focus({preventScroll:true});
+      cancel?.closest(".confirm-box")?.scrollIntoView({block:"center"});
+    }
+    document.getElementById("btn-ask-personal")?.addEventListener("click", () => {
+      askReset("personal");
     });
     const bAskReset = document.getElementById("btn-ask-reset");
     if (bAskReset) {
       bAskReset.addEventListener("click", function () {
-        helperState.confirmKind = "reset";
-        render();
+        askReset("reset");
       });
     }
 
@@ -954,7 +970,11 @@
     }
 
     const bDoReset = document.getElementById("btn-do-reset");
-    if (bDoReset) bDoReset.addEventListener("click", () => startHelperDbJob(personalOnly ? "personal" : "reset"));
+    if (bDoReset) bDoReset.addEventListener("click", () => {
+      if (!canReset || helperState.confirmKind !== (personalOnly ? "personal" : "reset")) return;
+      startHelperDbJob(personalOnly ? "personal" : "reset");
+      viewRoot.querySelector('[role="status"]')?.scrollIntoView({block:"center"});
+    });
 
     const bDoSeed = document.getElementById("btn-do-seed");
     if (bDoSeed) bDoSeed.addEventListener("click", () => startHelperDbJob("seed"));

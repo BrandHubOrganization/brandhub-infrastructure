@@ -30,8 +30,8 @@ const PRESETS = globalThis.__BH_DEMO_PRESETS__;
 test('manifest and presets agree on the demo kit version and popup reflects 3-scene Nước FPT flow', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   const popupJs = fs.readFileSync(path.join(EXT_DIR, 'popup/popup.js'), 'utf8');
-  assert.equal(manifest.version, '1.6.10');
-  assert.equal(PRESETS.VERSION, '1.6.10');
+  assert.equal(manifest.version, '1.6.11');
+  assert.equal(PRESETS.VERSION, '1.6.11');
   assert.equal(manifest.version, PRESETS.VERSION);
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.background, {service_worker:'background.js'});
@@ -836,4 +836,23 @@ test('Admin refresh sends one event and never clicks a similar page button', asy
    });
    assert.deepEqual(result,[true,false,1,0]);
  }finally{await browser.close()}
+});
+
+test("Admin reset opens visible confirmation on cancel and never writes on first click", () => {
+  const src = fs.readFileSync(path.join(__dirname, "brandhub-demo-extension/popup/popup.js"),"utf8");
+  const code = src.slice(src.indexOf("    function askReset("), src.indexOf('    document.getElementById("btn-ask-personal")'));
+  for (const kind of ["reset","personal"]) {
+    const calls = [];
+    const ctx = {canReset:false,personalRows:[{}],helperState:{},render(){calls.push("render");},
+      document:{getElementById(id){assert.equal(id,"btn-cancel-confirm");return {
+        focus(){calls.push("cancel");},closest(){return {scrollIntoView(opts){calls.push(opts.block);}};}
+      };}}};
+    require("node:vm").runInNewContext(code,ctx);
+    ctx.askReset(kind);
+    assert.deepEqual(calls,[]);
+    ctx.canReset=true;
+    ctx.askReset(kind);
+    assert.equal(ctx.helperState.confirmKind,kind);
+    assert.deepEqual(calls,["render","cancel","center"]);
+  }
 });
