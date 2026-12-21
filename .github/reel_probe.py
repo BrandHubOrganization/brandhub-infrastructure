@@ -16,10 +16,30 @@ def audit_job(job_id):
     if folder.is_symlink():
         raise ValueError("Unexpected job symlink")
     output = folder / "output.mp4"
+    state = json.loads((folder / "job.json").read_text())
+    phase = state.get("status")
+    print("EDIT_STATE", phase if phase in ("RUNNING","QUEUED","FAILED","NEEDS_INPUT","COMPLETED") else "UNKNOWN")
+    error = str(state.get("error"))
+    if re.fullmatch(r"EDIT_[A-Z_]{1,48}",error):
+        print("EDIT_ERROR", error)
+    for name in ("speech.json","layers/plan.json","ad.html","render-proof.json"):
+        print(name, (folder / name).is_file())
+    if phase in ("RUNNING","QUEUED"):
+        print("ACTIVE_EDIT", len(list(folder.glob("*-stream.jsonl"))))
+        return
     if not output.is_file() or output.is_symlink():
         raise RuntimeError("No retained output")
     with output.open("rb") as f:
-        print("OUTPUT_SHA256", hashlib.file_digest(f, "sha256").hexdigest())
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+        print("OUTPUT_SHA256", digest)
+    proof = folder / "render-proof.json"
+    if proof.is_file():
+        record = json.loads(proof.read_text())
+        assert record["sha256"] == digest and record["motion_checked"] is True
+        assert record["renderer"] == "hyperframes" and record["animation"] == "gsap"
+        print("VERIFIED_HF_GSAP", *[float(record[k]) for k in ("cards","duration","lufs","peak")])
+    if phase != "COMPLETED":
+        raise RuntimeError("Unfinished edit")
     meta = folder / "editor.json"
     provider = json.loads(meta.read_text()).get("provider") if meta.is_file() else None
     print("EDITOR", provider if provider in ("codex", "codex2", "claude") else "unknown")
