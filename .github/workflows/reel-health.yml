@@ -31,7 +31,20 @@ jobs:
             aws ssm wait command-executed --instance-id "$instance" --command-id "$id" || true
             aws ssm get-command-invocation --instance-id "$instance" --command-id "$id" --query '[Status,StandardOutputContent]' --output text
           }
-          probe i-062a0aebd2458051a <<'GATE'
+          aws ecr describe-images --repository-name brandhub/edit-video --query 'reverse(sort_by(imageDetails,&imagePushedAt))[:3].[imageTags,imageDigest]' --output json || echo 'ECR check failed'
+          code=$(base64 -w0 prod/hosts/shared/wake/waker.py)
+          { echo "code=$code"; cat <<'GATE'
+          set -eu
+          net=$(docker inspect brandhub-backend-nginx-1 --format '{{range $n,$v := .NetworkSettings.Networks}}{{$n}}{{end}}')
+          test -n "$net" && docker network inspect "$net" >/dev/null
+          if ! docker inspect brandhub-waker >/dev/null 2>&1; then
+            install -d -m 755 /opt/brandhub/reel-wake
+            echo "$code" | base64 -d >/opt/brandhub/reel-wake/waker.py
+            docker run -d --name brandhub-waker --network "$net" --network-alias waker --restart unless-stopped --memory=64m --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 -e AWS_REGION=ap-southeast-2 -e WAKE_TARGETS=edit-video=i-0ef6ffb6dae6e9f50 -v /opt/brandhub/reel-wake/waker.py:/app/waker.py:ro python:3.12-alpine python -Bu /app/waker.py
+          fi
+          sleep 2
+          docker exec brandhub-waker python -c 'import http.client;c=http.client.HTTPConnection("waker",8099,timeout=12);c.request("GET","/wake/edit-video");print(c.getresponse().read().decode()[:120])'
+          docker logs --tail 10 brandhub-waker 2>&1 |grep -oE 'HTTP Error [0-9]+|TimeoutError|STARTING|WAKE_FAILED|AccessDenied|UnauthorizedOperation' || true
           docker inspect brandhub-backend-nginx-1 --format '{{range $n,$v := .NetworkSettings.Networks}}network={{$n}}{{end}}'
           docker images --format '{{.Repository}}:{{.Tag}}' | grep '^python:' || true
           docker ps -a --format '{{.Names}} {{.Status}}'
@@ -44,6 +57,7 @@ jobs:
           done
           true
           GATE
+          } | probe i-062a0aebd2458051a
           probe i-0a1d0f411449c4349 <<'CORE'
           for c in $(docker ps --format '{{.Names}}' | grep business); do
             docker logs --since 1h --tail 30000 "$c" 2>&1 | grep -A4 '45b2b71d-9201-44f2-8dd4-9098aabf4bbb stopped at' | grep -oE 'stopped at [A-Z]+|Reel Studio did not wake up|[a-zA-Z]+Exception|[45][0-9]{2} Bad Gateway' | tail -12
@@ -51,6 +65,11 @@ jobs:
           true
           CORE
           probe i-0ef6ffb6dae6e9f50 <<'EDIT'
+          command -v docker || echo no-docker
+          systemctl is-active docker || true
+          lsblk -o NAME,SIZE,MOUNTPOINT
+          ls -d /home/*/brandhub/* /opt/brandhub/* 2>/dev/null | head -15
+          cat /etc/os-release | grep PRETTY
           uptime
           df -h / | tail -1
           docker ps -a --format '{{.Names}} {{.Status}}'
