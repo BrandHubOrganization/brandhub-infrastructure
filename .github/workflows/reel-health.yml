@@ -32,6 +32,8 @@ jobs:
             aws ssm get-command-invocation --instance-id "$instance" --command-id "$id" --query '[Status,StandardOutputContent]' --output text
           }
           probe i-062a0aebd2458051a <<'GATE'
+          docker inspect brandhub-backend-nginx-1 --format '{{range $n,$v := .NetworkSettings.Networks}}network={{$n}}{{end}}'
+          docker images --format '{{.Repository}}:{{.Tag}}' | grep '^python:' || true
           docker ps -a --format '{{.Names}} {{.Status}}'
           for c in $(docker ps --format '{{.Names}}' | grep -E 'nginx|waker'); do
             case "$c" in
@@ -48,3 +50,14 @@ jobs:
           done
           true
           CORE
+          probe i-0ef6ffb6dae6e9f50 <<'EDIT'
+          uptime
+          df -h / | tail -1
+          docker ps -a --format '{{.Names}} {{.Status}}'
+          docker images --format '{{.Repository}}:{{.Tag}}' | grep edit-video | head -3
+          docker inspect brandhub-edit-video --format 'status={{.State.Status}} oom={{.State.OOMKilled}} code={{.State.ExitCode}} policy={{.HostConfig.RestartPolicy.Name}} restarts={{.RestartCount}}' || true
+          docker logs --tail 200 brandhub-edit-video 2>&1 | grep -Eo '[A-Za-z]+Error: [^/]{0,24}|[A-Za-z]+Exception|Permission denied|Read-only file system|No space left|Out of memory|Application startup complete|Uvicorn running' | cut -d: -f1 | sort | uniq -c
+          docker volume ls --format '{{.Name}}' | grep -E 'edit.video|claude' | head
+          find /opt /home /srv -maxdepth 4 -type f \( -name '*compose*.y*ml' -o -name '*edit-video*.env' \) 2>/dev/null | head
+          curl -sS --max-time 5 -o /dev/null -w 'edit-health=%{http_code}\n' http://172.31.20.80:8095/health || true
+          EDIT
