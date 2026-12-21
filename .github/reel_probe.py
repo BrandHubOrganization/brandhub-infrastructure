@@ -41,13 +41,17 @@ def audit_job(job_id):
         files = [p for p in folder.rglob("*." + suffix) if "node_modules" not in p.parts and not p.is_symlink() and p.is_file() and p.stat().st_size < 2000000]
         bodies = [p.read_text(errors="ignore").lower() for p in files]
         print(suffix, len(files), "gsap_calls", sum("gsap." in s for s in bodies),
-              "hf_refs", sum("hyperframes" in s or "__timelines" in s for s in bodies))
+              "hf_refs", sum("hyperframes" in s or "__timelines" in s for s in bodies),
+              "hf_render", sum("hyperframes" in s and "render" in s for s in bodies),
+              "pillow", sum("from pil" in s for s in bodies),
+              "ffmpeg", sum("ffmpeg" in s for s in bodies))
 
 
 def check_render():
     root = Path(os.getenv("EDIT_WORKSPACE", "/workspace/DemoVideo"))
     modules = root / "node_modules"
-    with tempfile.TemporaryDirectory() as tmp:
+    # Chromium can briefly retain the empty working directory on Windows.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=os.name == "nt") as tmp:
         project = Path(tmp)
         shutil.copyfile(modules / "gsap/dist/gsap.min.js", project / "gsap.min.js")
         (project / "index.html").write_text("""<!doctype html><html><head>
