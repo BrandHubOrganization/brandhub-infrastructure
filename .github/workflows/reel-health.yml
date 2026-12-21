@@ -1,5 +1,11 @@
 name: Reel Studio diagnostics
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      edit_id:
+        description: Optional edit ID for read-only evidence
+        type: string
+        required: false
 permissions:
   contents: read
   id-token: write
@@ -19,7 +25,9 @@ jobs:
           retry-max-attempts: 3
       - name: Verify production account before SSM
         run: test "$(aws sts get-caller-identity --query Account --output text)" = '957227302183'
-      - name: Test runtime with synthetic media only
+      - name: Verify runtime, optional edit evidence and synthetic motion
+        env:
+          EDIT_ID: ${{ inputs.edit_id }}
         shell: bash
         run: |
           set -euo pipefail
@@ -27,13 +35,19 @@ jobs:
             instance=$1
             params=$(jq -Rs '{commands:[.]}' )
             id=$(aws ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript --parameters "$params" --query Command.CommandId --output text)
-            aws ssm wait command-executed --instance-id "$instance" --command-id "$id" || true
+            for attempt in {1..70}; do
+              state=$(aws ssm get-command-invocation --instance-id "$instance" --command-id "$id" --query Status --output text || true)
+              case "$state" in Success|Failed|TimedOut|Cancelled) break;; esac
+              sleep 5
+            done
             aws ssm get-command-invocation --instance-id "$instance" --command-id "$id" --query '[Status,StandardOutputContent]' --output text
             test "$(aws ssm get-command-invocation --instance-id "$instance" --command-id "$id" --query Status --output text)" = Success
           }
           target=i-0ef6ffb6dae6e9f50
           test "$(aws ec2 describe-instances --instance-ids "$target" --query 'Reservations[0].Instances[0].PrivateIpAddress' --output text)" = 172.31.20.80
-          probe "$target" <<'SSM'
+          [[ -z "$EDIT_ID" || "$EDIT_ID" =~ ^[0-9a-f]{32}$ ]] || exit 2
+          {
+          cat <<'SSM'
           set -eu
           docker ps --format '{{.Names}} {{.Image}} {{.Status}}' | grep -Ei 'edit|video|reel' || true
           df -h / | tail -1
@@ -52,21 +66,15 @@ jobs:
           '
           docker exec -i brandhub-edit-video python - <<'PY'
           from pathlib import Path
-          import json,urllib.request,tempfile,subprocess
+          import json,urllib.request
           print("HEALTH",urllib.request.urlopen("http://127.0.0.1:8095/health",timeout=5).read()[:180])
           for root in (Path("/srv"),Path("/workspace/DemoVideo")):
               for name in ("gsap","hyperframes"):
                   path=root/"node_modules"/name/"package.json"
                   if path.is_file():print(name,json.loads(path.read_text())["version"])
-          if Path("/srv/app/creative.py").exists():
-              from app import creative
-              with tempfile.TemporaryDirectory() as d:
-                  p=Path(d)
-                  subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","color=black:s=180x320:d=1","-c:v","libx264",str(p/"test.mp4")],check=True)
-                  plan=creative.plan_edit(p,[p/"test.mp4"],"Use one shot from 0 to 1 second. Title TEST. Kicker DEMO.",False)
-                  print("PLANNER_OK",len(plan["shots"]),flush=True)
-                  out,_,_=creative.render_plan(p,[p/"test.mp4"],plan,creative.ROOT/"node_modules")
-                  print("RENDER_OK",out.stat().st_size)
-                  subprocess.run(["ffprobe","-v","error","-show_entries","stream=codec_name,width,height,duration",str(out)],check=True)
           PY
           SSM
+          printf "docker exec -i -e AUDIT_JOB=%s brandhub-edit-video python -u - <<'PROBE'\n" "$EDIT_ID"
+          cat .github/reel_probe.py
+          printf '\nPROBE\n'
+          } | probe "$target"
