@@ -1,12 +1,12 @@
 /**
- * FPTU Campaign Content Kit — Minimalist In-Tab Quick-Fill Pill (ISOLATED World · v1.6.11)
+ * FPTU Campaign Content Kit — Minimalist In-Tab Quick-Fill Pill (ISOLATED World · v1.6.12)
  * Multi-browser (Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, Firefox 128+) with self-healing
  * MAIN-world bridge injection, double-click safety lock, and 0ms SPA route transitions.
  */
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.6.11";
+  const KIT_VERSION = "1.6.12";
   if (window.__BH_INTAB_VERSION__ === KIT_VERSION && document.getElementById("bh-content-kit-host")) return;
   if (typeof window.__BH_INTAB_CLEANUP__ === "function") {
     try {
@@ -710,9 +710,36 @@
         <div class="panel-body">
           ${actionsHtml}
           ${noteHtml}
+          ${ctx.role === "Admin" ? '<button type="button" class="act-btn" id="bh-preview-personal">Kiểm tra Personal trước reset · Chỉ đọc</button><div id="bh-preview-result" role="status" style="white-space:pre-wrap;overflow:auto;max-height:36vh;font-size:12px;overflow-wrap:anywhere"></div>' : ""}
         </div>
       </div>
     `;
+
+    const preview = shadow.getElementById("bh-preview-personal");
+    preview?.addEventListener("click", async () => {
+      if (preview.disabled || getContext().role !== "Admin") return;
+      const result = shadow.getElementById("bh-preview-result");
+      preview.disabled = true;
+      result.textContent = "Đang đọc dữ liệu…";
+      try {
+        const response = await callMainBridge("ADMIN_API_FETCH", {method:"GET", subPath:"/audit"});
+        const rows = response?.data?.personalTasks;
+        if (!response?.ok || !Array.isArray(rows)) {
+          result.textContent = response?.ok ? "API chưa trả danh sách Personal." :
+            "Chưa xác minh được phiên Admin hoặc kết nối API. " + (response?.status || "");
+          return;
+        }
+        const labels = {READY:"Sẵn sàng",PENDING:"Chưa reset",BUSY:"Đang xử lý",MISSING:"Thiếu kịch bản/cảnh",ERROR:"Chưa xác minh"};
+        result.textContent = ["Phước · " + rows.length + " task quay", ...rows.map(row =>
+          row.name + " · " + row.taskId.slice(0,8) + " · " + (labels[row.state] || "Chưa rõ") +
+          (row.state === "ERROR" ? "" : " · " + row.recorded + "/" + row.total) +
+          (row.mode === "REVIEW" ? " · Duyệt trước" : row.mode === "AUTO_PUBLISH" ? " · Tự đăng" : ""))].join("\n");
+      } catch {
+        result.textContent = "Không đọc được dữ liệu. Hãy tải lại tab Admin.";
+      } finally {
+        preview.disabled = false;
+      }
+    });
 
     const refreshBtn = shadow.getElementById("bh-refresh-btn");
     if (refreshBtn) {
