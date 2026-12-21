@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.11)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.12)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.6.11";
+  const KIT_VERSION = "1.6.12";
   if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
   window.__BH_KIT_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
