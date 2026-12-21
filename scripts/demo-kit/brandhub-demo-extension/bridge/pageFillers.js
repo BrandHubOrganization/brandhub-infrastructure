@@ -61,6 +61,7 @@
 
   // Dual-Machine Zero-Flicker Auto-Sync (A6): invalidates React Query caches silently on window focus
   let lastSoftRefreshAt = Date.now();
+  let lastAdminRequestAt = 0;
   let presetRunningCount = 0;
   let lastPresetFinishedAt = 0;
   function triggerSoftRefresh(force) {
@@ -2201,10 +2202,10 @@
 
     // 15. ADMIN QUICK ACTIONS (/admin)
     if (presetId === "ADMIN_SYNC_DASHBOARD") {
-      triggerSoftRefresh(true);
-      const refreshBtn = findButtonByText(["Làm mới", "Tải lại", "Refresh"], document.querySelector("main") || document, false);
-      if (refreshBtn) refreshBtn.click();
-      return { ok: true, label: "Đã đồng bộ dữ liệu Admin" };
+      if (Date.now() - lastAdminRequestAt < 5000) return { ok:false, label:"Vui lòng chờ 5 giây trước khi làm mới" };
+      lastAdminRequestAt = Date.now();
+      const ok = triggerSoftRefresh(true);
+      return { ok, label: ok ? "Đã gửi yêu cầu làm mới" : "Không gửi được yêu cầu làm mới" };
     }
     if (presetId === "ADMIN_GO_MODERATION") {
       window.location.assign("/admin?view=moderation");

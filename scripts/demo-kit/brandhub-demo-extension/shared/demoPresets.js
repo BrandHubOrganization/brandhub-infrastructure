@@ -737,8 +737,29 @@
     }
 
     if (/^\/admin(?:\/|$)/.test(p)) {
-      const view = new URLSearchParams(q).get("view");
-      if (view === "plans" || p === "/admin/credit-prices") {
+      const path = p.replace(/\/+$/, "");
+      const view = path === "/admin" ? new URLSearchParams(q).get("view") || "overview" : path;
+      const titles = {
+        overview:"Tổng quan", users:"Người dùng", agency:"Agency", abTesting:"A/B Testing & Hành vi",
+        growthHub:"Tăng trưởng", supportInbox:"Hỗ trợ", invoices:"Lịch sử thanh toán",
+        email:"Email hệ thống", mailTemplates:"Mẫu email", mailBatches:"Lịch sử gửi", mailSuppressions:"Danh sách chặn",
+        crawl:"Cấu hình crawl", trendPipeline:"Cấu hình crawl", trends:"Xu hướng", trendGraph:"Graph Neo4j",
+        trendReplay:"Recovery", academy:"Học viện", blog:"Blog", "/admin/guide":"Hướng dẫn",
+        "/admin/invoices":"Lịch sử thanh toán", "/admin/system-health":"Sức khỏe hệ thống",
+        "/admin/workspace-templates":"Mẫu Workspace"
+      };
+      if (!["plans", "/admin/credit-prices", "moderation", "revenue"].includes(view)) {
+        const title = Object.prototype.hasOwnProperty.call(titles, view) ? titles[view] : "Trang Admin";
+        return {
+          stepBadge:"Admin", screenTitle:title, roleHint:"Admin",
+          actions:[
+            {id:"ADMIN_SYNC_DASHBOARD", label:"Làm mới · " + title, sub:"Yêu cầu cập nhật dữ liệu đang hiển thị", primary:true},
+            {id:"ADMIN_GO_REVENUE", label:"Mở Doanh thu", sub:"Xem đối soát SePay"},
+            {id:"ADMIN_GO_MODERATION", label:"Mở Kiểm duyệt", sub:"Xem hàng đợi"}
+          ]
+        };
+      }
+      if (view === "plans" || view === "/admin/credit-prices") {
         return {
           stepBadge: "Admin",
           screenTitle: view === "plans" ? "Gói thuê bao" : "Bảng giá AI Credit",
@@ -752,7 +773,7 @@
       const isModeration = view === "moderation";
       return {
         stepBadge: isModeration ? "B12" : "Admin",
-        screenTitle: isModeration ? "Hàng đợi Kiểm duyệt" : "Quản trị Hệ thống",
+        screenTitle: isModeration ? "Hàng đợi Kiểm duyệt" : "Doanh thu",
         roleHint: "Admin",
         actions: isModeration
           ? [
@@ -760,7 +781,7 @@
               { id: "ADMIN_GO_REVENUE", label: "Mở Doanh thu & Giao dịch VietQR →", sub: "Chuyển sang bảng đối soát SePay VietQR" }
             ]
           : [
-              { id: "ADMIN_SYNC_DASHBOARD", label: "Đồng bộ Doanh thu VietQR ↻", sub: "Cập nhật giao dịch SePay 2.000đ mới nhất không cần F5", primary: true },
+              { id: "ADMIN_SYNC_DASHBOARD", label: "Đồng bộ Doanh thu VietQR ↻", sub: "Yêu cầu cập nhật số liệu SePay trong kỳ", primary: true },
               { id: "ADMIN_GO_MODERATION", label: "Mở Hàng đợi Kiểm duyệt (B12) →", sub: "Chuyển sang màn hình Kiểm duyệt an toàn nội dung" },
               { id: "ADMIN_GO_PLANS", label: "Xem Quản trị 6 Gói cước →", sub: "Mở bảng cấu hình 6 gói thuê bao hệ thống" }
             ]
