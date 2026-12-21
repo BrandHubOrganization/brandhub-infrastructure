@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.9 · Multi-Browser)
+ * FPTU Campaign Content Kit — Minimalist Popup Controller (v1.6.10 · Multi-Browser)
  * Includes:
  *   1. Màn hình: Context-aware 1-click quick-fill + Copy chips
  *   2. Demo và Q&A: Tìm và mở màn hình trình chiếu
@@ -233,6 +233,7 @@
       protected_workspaces:
         raw.protectedWorkspaces !== undefined ? raw.protectedWorkspaces : (raw.protected_workspaces || 0),
       oauth_tokens: raw.oauthTokens !== undefined ? raw.oauthTokens : (raw.oauth_tokens || 0),
+      personal: Array.isArray(raw.personalTasks) ? raw.personalTasks : null,
       connected_real_platforms: realPlats,
       checked_at: raw.checkedAt || raw.checked_at || ""
     };
@@ -342,6 +343,7 @@
       helperState.loadingAudit = false;
       helperState.apiOnline = true;
       helperState.mode = "https";
+      helperState.personalReceipt = null;
       helperState.audit = normalizeAudit(httpsRes.data);
       helperState.notice = {
         ok: true,
@@ -401,20 +403,32 @@
       : "Không nhận được phản hồi từ tab Admin";
   }
 
-  async function resetWithReceipt() {
+  function personalSummary(rows) {
+    if (!rows?.length) return "Chưa có task quay nào được xác minh.";
+    const ready = rows.filter(row => row.state === "READY").length;
+    return ready + "/" + rows.length + " task sẵn sàng · Duyệt trước";
+  }
+
+  async function resetWithReceipt(personalOnly = false) {
     if (helperState.resettingHttps || helperState.loadingAudit || helperState.retryAt > Date.now()) return;
     clearTimeout(retryTimer);
+    helperState.personalReceipt = null;
     helperState.resettingHttps = true;
-    helperState.receipt = "Đang chờ xác nhận reset SE08…";
+    helperState.receipt = personalOnly ? "Đang reset Personal…" : "Đang reset SE08 và Personal…";
     helperState.audit = null;
     render();
     try {
-      const result = await adminApiFetch("/reset", "POST").catch(() => ({}));
-      if (result.reachable && result.data?.checkedAt) {
+      const result = await adminApiFetch(personalOnly ? "/reset-personal" : "/reset-all", "POST").catch(() => ({}));
+      if (personalOnly && result.reachable && Array.isArray(result.data)) {
+        helperState.personalReceipt = result.data;
+        helperState.receipt = "Kết quả Personal · " + personalSummary(result.data);
+        return;
+      }
+      if (!personalOnly && result.reachable && result.data?.checkedAt) {
         helperState.apiOnline = true;
         helperState.mode = "https";
         helperState.audit = normalizeAudit(result.data);
-        helperState.receipt = "Admin API đã xác nhận reset SE08.";
+        helperState.receipt = "Admin API đã xác nhận reset SE08. " + personalSummary(result.data.personalTasks);
         await reloadAllBrandHubTabs().catch(() => {});
         return;
       }
@@ -445,7 +459,7 @@
     helperState.confirmKind = "";
     helperState.notice = { ok: true, text: "" };
 
-    if (kind === "reset") return resetWithReceipt();
+    if (kind === "reset" || kind === "personal") return resetWithReceipt(kind === "personal");
     if (kind !== "seed") return;
     const r = await helperFetch("/seed-se08", "POST");
     if (!r.reachable) {
@@ -794,13 +808,24 @@
       `;
     }
 
+    const personalRows = helperState.personalReceipt ?? a?.personal;
+    const personalOnly = helperState.confirmKind === "personal";
+    const canReset = screenContext?.role === "Admin" && !isRunning && !helperState.loadingAudit &&
+      helperState.mode === "https" && Array.isArray(personalRows) && !(helperState.retryAt > Date.now());
+    const states = {READY:"Sẵn sàng", PENDING:"Chưa reset", MISSING:"Thiếu cảnh hoặc kịch bản",
+      BUSY:"Đang xử lý, bỏ qua", ERROR:"Chưa xác minh được"};
+    const personalHtml = (personalRows || []).map(row => `
+      <p class="card-sub" style="overflow-wrap:anywhere"><b>${esc(row.name)}</b> · ${esc(row.taskId)}<br>
+      ${esc(states[row.state] || "Chưa rõ")} · ${row.state === "ERROR" ? "—" : esc(String(row.recorded)) + "/" + esc(String(row.total)) + " cảnh"}
+      · ${row.mode === "REVIEW" ? "Duyệt trước" : row.mode === "AUTO_PUBLISH" ? "Tự đăng" : "—"}</p>`).join("");
     let confirmHtml = "";
-    if (!isRunning && helperState.confirmKind === "reset") {
+    if (canReset && (personalOnly || helperState.confirmKind === "reset")) {
       confirmHtml = `
         <div class="confirm-box" role="alertdialog" aria-label="Xác nhận Reset kịch bản SE08">
-          <p class="card-title">Xác nhận Reset riêng SE08 về bước B1?</p>
+          <p class="card-title">${personalOnly ? "Chỉ reset Personal của Phước?" : "Reset SE08 và Personal của Phước?"}</p>
           <p class="card-sub">
-            Chỉ xóa gói/việc/video nháp tập dượt và đưa TASK_1 + VIDEO_TASK về vạch xuất phát trong SE08 Digital Agency. Không chạm vào bất kỳ khách hàng nào khác và tự động làm mới các tab đang mở.
+            ${personalOnly ? "" : "Dọn dữ liệu diễn tập SE08 và đưa chiến dịch về bước B1. "}
+            Personal · Gỡ clip khỏi cảnh, xóa nội dung dựng và caption nháp của task quay, giữ kịch bản và tệp gốc. Mặc định Duyệt trước.
           </p>
           <div class="confirm-actions">
             <button type="button" class="mini-btn" id="btn-cancel-confirm">Huỷ</button>
@@ -853,14 +878,20 @@
       ${noticeHtml}
 
       ${soloCardHtml}
+      <div class="section-card">
+        <p class="card-title">Task quay Personal · Phước</p>
+        <p class="card-sub">${esc(personalSummary(personalRows))}</p>
+        ${personalHtml}
+        <button type="button" class="btn" id="btn-ask-personal" ${canReset && personalRows.length ? "" : "disabled"}>Reset riêng Personal Studio</button>
+      </div>
 
       <div class="section-card">
         <p class="card-title">Dữ liệu demo Agency SE08</p>
         <button type="button" class="btn" id="btn-audit-se08" ${isRunning || helperState.loadingAudit ? "disabled" : ""}>
-          <span>${helperState.loadingAudit ? "Đang kiểm tra..." : "1. Kiểm tra trạng thái SE08 (Dry-run)"}</span>
+          <span>${helperState.loadingAudit ? "Đang kiểm tra..." : "Kiểm tra SE08 và toàn bộ task Personal"}</span>
         </button>
-        <button type="button" class="btn btn-primary" id="btn-ask-reset" ${isRunning ? "disabled" : ""}>
-          <span>Reset dữ liệu demo SE08</span>
+        <button type="button" class="btn btn-primary" id="btn-ask-reset" ${canReset ? "" : "disabled"}>
+          <span>Reset SE08 + Personal Studio</span>
         </button>
         <button type="button" class="btn" id="btn-reset-week-three" ${isRunning || screenContext?.role !== "Admin" ? "disabled" : ""}>
           Reset riêng bài Tuần 3
@@ -894,6 +925,10 @@
       }
     });
 
+    document.getElementById("btn-ask-personal")?.addEventListener("click", () => {
+      helperState.confirmKind = "personal";
+      render();
+    });
     const bAskReset = document.getElementById("btn-ask-reset");
     if (bAskReset) {
       bAskReset.addEventListener("click", function () {
@@ -919,7 +954,7 @@
     }
 
     const bDoReset = document.getElementById("btn-do-reset");
-    if (bDoReset) bDoReset.addEventListener("click", () => startHelperDbJob("reset"));
+    if (bDoReset) bDoReset.addEventListener("click", () => startHelperDbJob(personalOnly ? "personal" : "reset"));
 
     const bDoSeed = document.getElementById("btn-do-seed");
     if (bDoSeed) bDoSeed.addEventListener("click", () => startHelperDbJob("seed"));

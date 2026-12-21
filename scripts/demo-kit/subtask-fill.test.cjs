@@ -30,8 +30,8 @@ const PRESETS = globalThis.__BH_DEMO_PRESETS__;
 test('manifest and presets agree on the demo kit version and popup reflects 3-scene Nước FPT flow', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   const popupJs = fs.readFileSync(path.join(EXT_DIR, 'popup/popup.js'), 'utf8');
-  assert.equal(manifest.version, '1.6.9');
-  assert.equal(PRESETS.VERSION, '1.6.9');
+  assert.equal(manifest.version, '1.6.10');
+  assert.equal(PRESETS.VERSION, '1.6.10');
   assert.equal(manifest.version, PRESETS.VERSION);
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.background, {service_worker:'background.js'});
@@ -719,7 +719,7 @@ test('Admin audit shares one request, respects cooldown, recovers, never replays
             resolve(e.detail.result);
           }
           window.addEventListener('__bh_kit_res__', listen);
-          window.dispatchEvent(new CustomEvent('__bh_kit_cmd__',{detail:{reqId,cmd:'ADMIN_API_FETCH',method,subPath:method==='GET'?'/audit':'/reset'}}));
+          window.dispatchEvent(new CustomEvent('__bh_kit_cmd__',{detail:{reqId,cmd:'ADMIN_API_FETCH',method,subPath:method==='GET'?'/audit':'/reset-all'}}));
         });
       }
       const [a,b] = await Promise.all([send(),send()]);
@@ -766,6 +766,18 @@ test('SE08 reset receipt stays independent of readiness, never replays a write',
   const src = fs.readFileSync(path.join(EXT_DIR,'popup/popup.js'),'utf8');
   const code = src.slice(src.indexOf('  function normalizeAudit'),src.indexOf('  async function adminApiFetch'))
     + src.slice(src.indexOf('  let statusFlight'),src.indexOf('  async function startHelperDbJob'));
+  {
+    const calls = [];
+    const rows = [{taskId:"extra",state:"READY",mode:"REVIEW"},{taskId:"active",state:"BUSY"}];
+    const ctx = {helperState:{},screenContext:{role:"Admin"},render(){},clearTimeout(){},
+      adminApiFetch:async (path,method)=>{calls.push(method+" "+path); return {reachable:true,status:200,data:rows};}};
+    require("node:vm").runInNewContext(code,ctx);
+    await Promise.all([ctx.resetWithReceipt(true),ctx.resetWithReceipt(true)]);
+    assert.deepEqual(calls,["POST /reset-personal"]);
+    assert.equal(ctx.helperState.personalReceipt,rows);
+    assert.match(ctx.helperState.receipt,/1\/2 task/);
+    assert.equal(ctx.helperState.resettingHttps,false);
+  }
   const data = {taskStatus:'IN_PROGRESS',videoTaskStatus:'IN_PROGRESS',captionStatus:'DRAFT',
     postStatus:'DRAFT',videoShootStatus:'DRAFT',pendingOrders:0,totalDraftArtifacts:0,checkedAt:'12:00'};
   for (const status of [0,200,401,403,409,429,503,504]) {
@@ -783,14 +795,14 @@ test('SE08 reset receipt stays independent of readiness, never replays a write',
     assert.equal(ctx.normalizeAudit({...data,pendingOrders:1}).baseline,false);
     await Promise.all([ctx.resetWithReceipt(),ctx.resetWithReceipt()]);
     if (status===429) {
-      assert.deepEqual(calls,['POST /reset']);
+      assert.deepEqual(calls,['POST /reset-all']);
       assert.ok(timers[0].ms>59000);
       ctx.helperState.retryAt=0;
       timers[0].fn();
       await new Promise(resolve=>setImmediate(resolve));
     }
     const read = ![200,401,403].includes(status);
-    assert.deepEqual(calls,read?['POST /reset','GET /audit']:['POST /reset']);
+    assert.deepEqual(calls,read?['POST /reset-all','GET /audit']:['POST /reset-all']);
     assert.equal(ctx.helperState.resettingHttps,false);
     assert.equal(ctx.helperState.receipt.includes('Admin API đã xác nhận'),status===200);
     if (read) assert.equal(ctx.helperState.audit.baseline,true);
