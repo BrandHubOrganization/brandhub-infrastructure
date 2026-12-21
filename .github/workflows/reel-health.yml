@@ -19,64 +19,54 @@ jobs:
           retry-max-attempts: 3
       - name: Verify production account before SSM
         run: test "$(aws sts get-caller-identity --query Account --output text)" = '957227302183'
-      - name: Read service health and filtered logs
+      - name: Test runtime with synthetic media only
         shell: bash
         run: |
           set -euo pipefail
-          aws ec2 describe-instances --filters Name=instance-state-name,Values=running,stopped --query 'Reservations[].Instances[].[InstanceId,Tags[?Key==`Name`].Value|[0],State.Name,PrivateIpAddress,Tags[?Key==`Wakeable`].Value|[0]]' --output text || echo 'Inventory unavailable'
           probe() {
             instance=$1
             params=$(jq -Rs '{commands:[.]}' )
             id=$(aws ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript --parameters "$params" --query Command.CommandId --output text)
             aws ssm wait command-executed --instance-id "$instance" --command-id "$id" || true
             aws ssm get-command-invocation --instance-id "$instance" --command-id "$id" --query '[Status,StandardOutputContent]' --output text
+            test "$(aws ssm get-command-invocation --instance-id "$instance" --command-id "$id" --query Status --output text)" = Success
           }
-          aws ecr describe-images --repository-name brandhub/edit-video --query 'reverse(sort_by(imageDetails,&imagePushedAt))[:3].[imageTags,imageDigest]' --output json || echo 'ECR check failed'
-          code=$(base64 -w0 prod/hosts/shared/wake/waker.py)
-          { echo "code=$code"; cat <<'GATE'
+          target=i-0ef6ffb6dae6e9f50
+          test "$(aws ec2 describe-instances --instance-ids "$target" --query 'Reservations[0].Instances[0].PrivateIpAddress' --output text)" = 172.31.20.80
+          probe "$target" <<'SSM'
           set -eu
-          net=$(docker inspect brandhub-backend-nginx-1 --format '{{range $n,$v := .NetworkSettings.Networks}}{{$n}}{{end}}')
-          test -n "$net" && docker network inspect "$net" >/dev/null
-          if ! docker inspect brandhub-waker >/dev/null 2>&1; then
-            install -d -m 755 /opt/brandhub/reel-wake
-            echo "$code" | base64 -d >/opt/brandhub/reel-wake/waker.py
-            docker run -d --name brandhub-waker --network "$net" --network-alias waker --restart unless-stopped --memory=64m --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 -e AWS_REGION=ap-southeast-2 -e WAKE_TARGETS=edit-video=i-0ef6ffb6dae6e9f50 -v /opt/brandhub/reel-wake/waker.py:/app/waker.py:ro python:3.12-alpine python -Bu /app/waker.py
-          fi
-          sleep 2
-          docker exec brandhub-waker python -c 'import http.client;c=http.client.HTTPConnection("waker",8099,timeout=12);c.request("GET","/wake/edit-video");print(c.getresponse().read().decode()[:120])'
-          docker logs --tail 10 brandhub-waker 2>&1 |grep -oE 'HTTP Error [0-9]+|TimeoutError|STARTING|WAKE_FAILED|AccessDenied|UnauthorizedOperation' || true
-          docker inspect brandhub-backend-nginx-1 --format '{{range $n,$v := .NetworkSettings.Networks}}network={{$n}}{{end}}'
-          docker images --format '{{.Repository}}:{{.Tag}}' | grep '^python:' || true
-          docker ps -a --format '{{.Names}} {{.Status}}'
-          for c in $(docker ps --format '{{.Names}}' | grep -E 'nginx|waker'); do
-            case "$c" in
-              *nginx*) docker exec "$c" nginx -T 2>/dev/null | grep -E 'edit-video|8095|8099|wake_edit' | head -20
-                docker logs --since 30m --tail 5000 "$c" 2>&1 | grep '/edit-video/health' | grep -oE 'connect\(\) failed[^,]*|no resolver[^,]*|could not be resolved[^,]*|upstream timed out|health HTTP/[^ ]+" [0-9]+|upstream: "http://[a-zA-Z0-9.:/-]+' | sort | uniq -c | head -15;;
-              *waker*) docker logs --since 30m --tail 100 "$c" 2>&1 | grep -oE 'AccessDenied|UnauthorizedOperation|InvalidInstanceID[^ :]*|NoCredential|Timeout|WAKE_FAILED|STARTING|[A-Za-z]+Error' | sort | uniq -c;;
-            esac
-          done
-          true
-          GATE
-          } | probe i-062a0aebd2458051a
-          probe i-0a1d0f411449c4349 <<'CORE'
-          for c in $(docker ps --format '{{.Names}}' | grep business); do
-            docker logs --since 1h --tail 30000 "$c" 2>&1 | grep -A4 '45b2b71d-9201-44f2-8dd4-9098aabf4bbb stopped at' | grep -oE 'stopped at [A-Z]+|Reel Studio did not wake up|[a-zA-Z]+Exception|[45][0-9]{2} Bad Gateway' | tail -12
-          done
-          true
-          CORE
-          probe i-0ef6ffb6dae6e9f50 <<'EDIT'
-          command -v docker || echo no-docker
-          systemctl is-active docker || true
-          lsblk -o NAME,SIZE,MOUNTPOINT
-          ls -d /home/*/brandhub/* /opt/brandhub/* 2>/dev/null | head -15
-          cat /etc/os-release | grep PRETTY
-          uptime
+          docker ps --format '{{.Names}} {{.Image}} {{.Status}}' | grep -Ei 'edit|video|reel' || true
           df -h / | tail -1
-          docker ps -a --format '{{.Names}} {{.Status}}'
-          docker images --format '{{.Repository}}:{{.Tag}}' | grep edit-video | head -3
-          docker inspect brandhub-edit-video --format 'status={{.State.Status}} oom={{.State.OOMKilled}} code={{.State.ExitCode}} policy={{.HostConfig.RestartPolicy.Name}} restarts={{.RestartCount}}' || true
-          docker logs --tail 200 brandhub-edit-video 2>&1 | grep -Eo '[A-Za-z]+Error: [^/]{0,24}|[A-Za-z]+Exception|Permission denied|Read-only file system|No space left|Out of memory|Application startup complete|Uvicorn running' | cut -d: -f1 | sort | uniq -c
-          docker volume ls --format '{{.Name}}' | grep -E 'edit.video|claude' | head
-          find /opt /home /srv -maxdepth 4 -type f \( -name '*compose*.y*ml' -o -name '*edit-video*.env' \) 2>/dev/null | head
-          curl -sS --max-time 5 -o /dev/null -w 'edit-health=%{http_code}\n' http://172.31.20.80:8095/health || true
-          EDIT
+          if command -v codex >/dev/null; then codex --version; else echo HOST_CODEX_ABSENT; fi
+          docker exec brandhub-edit-video sh -c '
+          if command -v codex >/dev/null; then
+            codex --version
+            if codex login status >/dev/null 2>&1; then
+              echo CODEX_AUTH_OK
+              if cd /tmp && timeout 50 codex exec --ephemeral --skip-git-repo-check --sandbox read-only "Return exactly REEL_OK without using tools" 2>/dev/null | grep -qx REEL_OK; then echo CODEX_INFERENCE_OK; else echo CODEX_INFERENCE_FAILED; fi
+            else echo CODEX_AUTH_UNVERIFIED; fi
+          else echo CONTAINER_CODEX_ABSENT; fi
+          command -v claude >/dev/null && claude --version || true
+          ffmpeg -version|head -1
+          node -v || true
+          '
+          docker exec -i brandhub-edit-video python - <<'PY'
+          from pathlib import Path
+          import json,urllib.request,tempfile,subprocess
+          print("HEALTH",urllib.request.urlopen("http://127.0.0.1:8095/health",timeout=5).read()[:180])
+          for root in (Path("/srv"),Path("/workspace/DemoVideo")):
+              for name in ("gsap","hyperframes"):
+                  path=root/"node_modules"/name/"package.json"
+                  if path.is_file():print(name,json.loads(path.read_text())["version"])
+          if Path("/srv/app/creative.py").exists():
+              from app import creative
+              with tempfile.TemporaryDirectory() as d:
+                  p=Path(d)
+                  subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","color=black:s=180x320:d=1","-c:v","libx264",str(p/"test.mp4")],check=True)
+                  plan=creative.plan_edit(p,[p/"test.mp4"],"Use one shot from 0 to 1 second. Title TEST. Kicker DEMO.",False)
+                  print("PLANNER_OK",len(plan["shots"]),flush=True)
+                  out,_,_=creative.render_plan(p,[p/"test.mp4"],plan,creative.ROOT/"node_modules")
+                  print("RENDER_OK",out.stat().st_size)
+                  subprocess.run(["ffprobe","-v","error","-show_entries","stream=codec_name,width,height,duration",str(out)],check=True)
+          PY
+          SSM
