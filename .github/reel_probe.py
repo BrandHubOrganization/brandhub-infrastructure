@@ -27,13 +27,21 @@ def audit_job(job_id):
         if log.is_symlink():
             continue
         successes = []
+        diagnostics = []
         with log.open(errors="replace") as stream:
             for line in stream:
                 event = json.loads(line).get("event") or {}
                 item = event.get("item") or {}
+                if event.get("type") == "item.completed" and item.get("type") == "command_execution":
+                    cmd = item.get("command", "").lower()
+                    if "hyperframes" in cmd:
+                        evidence = re.findall(r"\b(?:render|browser|gsap|ffmpeg|lint|snapshot|help|version|cat|head|grep|rg|find|ls|readme|skill|docs|python|node)\b", cmd)
+                        print("HF_CONTEXT", item.get("exit_code"), sorted(set(evidence)))
+                    diagnostics.append(str(item.get("aggregated_output", "")).lower())
                 if event.get("type") == "item.completed" and item.get("type") == "command_execution" and item.get("exit_code") == 0:
                     successes.append(item.get("command", "").lower())
         print("CODEX_SUCCESSFUL_COMMANDS", len(successes))
+        print("DISK_ERRORS", sum("low disk space" in s or "no space left" in s for s in diagnostics))
         for tool in ("hyperframes", "gsap", "ffmpeg", "pillow", "moviepy"):
             print(tool, "command_mentions", sum(tool in cmd for cmd in successes))
         print("HF_RENDER_COMMANDS", sum(bool(re.search(r"\bhyperframes\s+render\b", cmd)) for cmd in successes))
@@ -51,7 +59,9 @@ def check_render():
     root = Path(os.getenv("EDIT_WORKSPACE", "/workspace/DemoVideo"))
     modules = root / "node_modules"
     # Chromium can briefly retain the empty working directory on Windows.
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=os.name == "nt") as tmp:
+    # /tmp is a 1 GiB tmpfs in production, below the CLI preflight threshold.
+    volume = os.getenv("EDIT_DATA_DIR", "/data") if os.name != "nt" else None
+    with tempfile.TemporaryDirectory(dir=volume, prefix="hf-check-", ignore_cleanup_errors=os.name == "nt") as tmp:
         project = Path(tmp)
         shutil.copyfile(modules / "gsap/dist/gsap.min.js", project / "gsap.min.js")
         (project / "index.html").write_text("""<!doctype html><html><head>
@@ -64,7 +74,8 @@ window.__timelines.probe = gsap.timeline({paused:true}).to("#box",{x:120,duratio
 </body></html>""")
         out = project / "test.mp4"
         result = subprocess.run([str(modules / (".bin/hyperframes.cmd" if os.name == "nt" else ".bin/hyperframes")), "render", "--fps", "30", "--workers", "1", "-o", str(out)],
-                                cwd=project, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=150)
+                                cwd=project, env=dict(os.environ, TMPDIR=tmp), stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, timeout=150)
         if result.returncode:
             print(result.stdout.decode(errors="replace")[-800:])
             raise RuntimeError("HyperFrames render failed")
