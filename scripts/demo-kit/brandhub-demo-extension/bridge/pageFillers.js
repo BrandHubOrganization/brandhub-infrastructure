@@ -1,5 +1,5 @@
 /**
- * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.9)
+ * FPTU Campaign Content Kit — MAIN World Page Bridge (v1.6.10)
  * Runs directly in the page's MAIN execution world so React 19 _valueTracker,
  * TipTap/ProseMirror (pm.editor), Radix Popovers, and <SelectMenu> work natively
  * across Chrome, Edge, Brave, Opera, Cốc Cốc, Vivaldi, and Firefox 128+.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const KIT_VERSION = "1.6.9";
+  const KIT_VERSION = "1.6.10";
   if (window.__BH_KIT_BRIDGE_VERSION__ === KIT_VERSION) return;
   window.__BH_KIT_VERSION__ = KIT_VERSION;
   window.__BH_KIT_BRIDGE_VERSION__ = KIT_VERSION;
@@ -2648,7 +2648,7 @@
         const session = readCurrentSession();
         if (session?.systemRole !== "ADMIN") throw new Error("Hãy mở BrandHub bằng tài khoản Admin.");
         if (!((detail.subPath === "/audit" && detail.method === "GET") ||
-              (["/reset", "/reset-week-three"].includes(detail.subPath) && detail.method === "POST"))) {
+              (["/reset-all", "/reset-personal", "/reset-week-three"].includes(detail.subPath) && detail.method === "POST"))) {
           throw new Error("Thao tác dữ liệu không được hỗ trợ.");
         }
         const adminData = detail.method === "GET" ? await readAdminAudit(session) : await apiAuthedJson(
