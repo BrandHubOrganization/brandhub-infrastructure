@@ -30,8 +30,8 @@ const PRESETS = globalThis.__BH_DEMO_PRESETS__;
 test('manifest and presets agree on the demo kit version and popup reflects 3-scene Nước FPT flow', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   const popupJs = fs.readFileSync(path.join(EXT_DIR, 'popup/popup.js'), 'utf8');
-  assert.equal(manifest.version, '1.6.8');
-  assert.equal(PRESETS.VERSION, '1.6.8');
+  assert.equal(manifest.version, '1.6.9');
+  assert.equal(PRESETS.VERSION, '1.6.9');
   assert.equal(manifest.version, PRESETS.VERSION);
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.background, {service_worker:'background.js'});
