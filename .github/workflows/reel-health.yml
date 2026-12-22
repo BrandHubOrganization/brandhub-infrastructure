@@ -2,6 +2,10 @@ name: Reel Studio diagnostics
 on:
   workflow_dispatch:
     inputs:
+      operation:
+        type: choice
+        default: diagnostics
+        options: [diagnostics, release-2ec0d02, compare-draft]
       edit_id:
         description: Optional edit ID for read-only evidence
         type: string
@@ -13,6 +17,7 @@ permissions:
 jobs:
   audit:
     if: github.ref == 'refs/heads/develop'
+    concurrency: edit-video-production-ops
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -27,6 +32,9 @@ jobs:
         run: test "$(aws sts get-caller-identity --query Account --output text)" = '957227302183'
       - name: Verify runtime, optional edit evidence and synthetic motion
         env:
+          MODE: ${{ inputs.operation }}
+          BUNDLE: ${{ secrets.HF_RELEASE_2EC0D02 }}
+          REVIEW: ${{ secrets.HF_REVIEW_C }}
           EDIT_ID: ${{ inputs.edit_id }}
         shell: bash
         run: |
@@ -45,6 +53,22 @@ jobs:
           }
           target=i-0ef6ffb6dae6e9f50
           test "$(aws ec2 describe-instances --instance-ids "$target" --query 'Reservations[0].Instances[0].PrivateIpAddress' --output text)" = 172.31.20.80
+          if [[ "$MODE" == release-2ec0d02 ]]; then
+            echo "947cb4d4ad9e27f87be75ab20cd053fa7a818da46b003b637dd18a899625e3b0  -" | { read -r expected _; test "$(printf %s "$BUNDLE" | sha256sum | cut -d' ' -f1)" = "$expected"; }
+            { echo "bash -se <<'RELEASE'"; sed "s|PACKAGE|$BUNDLE|" .github/release-edit.sh; echo RELEASE; } | probe "$target"
+            exit
+          elif [[ "$MODE" == compare-draft ]]; then
+            test "$(printf %s "$REVIEW" | sha256sum | cut -d' ' -f1)" = "6906f945f16f1826214b5ec68c19a0f462717c4cda7e32b5095f447e887e64d2"
+            {
+              echo 'set -eu'
+              echo 'test "$(docker inspect -f "{{.Config.Image}}" brandhub-edit-video)" = brandhub/edit-video:ad-2ec0d02'
+              echo "docker exec -i brandhub-edit-video python -u - <<'PY'"
+              echo "import json,base64; INPUT=json.loads(base64.b64decode('$REVIEW'))"
+              cat .github/compare-edit.py
+              echo PY
+            } | probe "$target"
+            exit
+          fi
           [[ -z "$EDIT_ID" || "$EDIT_ID" =~ ^[0-9a-f]{32}$ ]] || exit 2
           {
           cat <<'SSM'
@@ -64,7 +88,7 @@ jobs:
           ffmpeg -version|head -1
           node -v || true
           '
-          docker exec -i brandhub-edit-video python -u - <<'PY'
+          docker exec -i brandhub-edit-video python - <<'PY'
           from pathlib import Path
           import json,urllib.request
           print("HEALTH",urllib.request.urlopen("http://127.0.0.1:8095/health",timeout=5).read()[:180])
