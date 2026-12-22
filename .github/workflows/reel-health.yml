@@ -2,10 +2,6 @@ name: Reel Studio diagnostics
 on:
   workflow_dispatch:
     inputs:
-      operation:
-        type: choice
-        default: diagnostics
-        options: [diagnostics, release-ecefe7e]
       edit_id:
         description: Optional edit ID for read-only evidence
         type: string
@@ -17,7 +13,6 @@ permissions:
 jobs:
   audit:
     if: github.ref == 'refs/heads/develop'
-    concurrency: edit-video-production-ops
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -32,8 +27,6 @@ jobs:
         run: test "$(aws sts get-caller-identity --query Account --output text)" = '957227302183'
       - name: Verify runtime, optional edit evidence and synthetic motion
         env:
-          MODE: ${{ inputs.operation }}
-          BUNDLE: ${{ secrets.HF_RELEASE_ECEFE7E }}
           EDIT_ID: ${{ inputs.edit_id }}
         shell: bash
         run: |
@@ -52,11 +45,6 @@ jobs:
           }
           target=i-0ef6ffb6dae6e9f50
           test "$(aws ec2 describe-instances --instance-ids "$target" --query 'Reservations[0].Instances[0].PrivateIpAddress' --output text)" = 172.31.20.80
-          if [[ "$MODE" == release-ecefe7e ]]; then
-            echo "2c23faaa4678f96af56154295b6b804df697146ab64097c15450c3ad7067dd75  -" | { read -r expected _; test "$(printf %s "$BUNDLE" | sha256sum | cut -d' ' -f1)" = "$expected"; }
-            { echo "bash -se <<'RELEASE'"; sed "s|PACKAGE|$BUNDLE|" .github/release-edit.sh; echo RELEASE; } | probe "$target"
-            exit
-          fi
           [[ -z "$EDIT_ID" || "$EDIT_ID" =~ ^[0-9a-f]{32}$ ]] || exit 2
           {
           cat <<'SSM'
@@ -76,7 +64,7 @@ jobs:
           ffmpeg -version|head -1
           node -v || true
           '
-          docker exec -i brandhub-edit-video python - <<'PY'
+          docker exec -i brandhub-edit-video python -u - <<'PY'
           from pathlib import Path
           import json,urllib.request
           print("HEALTH",urllib.request.urlopen("http://127.0.0.1:8095/health",timeout=5).read()[:180])
